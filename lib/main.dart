@@ -7,6 +7,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:re_editor/re_editor.dart';
+import 'package:re_highlight/languages/markdown.dart'; // Added for langMarkdown
+import 'package:re_highlight/styles/atom-one-light.dart'; // Added for atomOneLightTheme
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -428,11 +430,19 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
           child: CodeEditor(
             focusNode: _textFieldFocusNode,
             controller: _controller,
-            style: const CodeEditorStyle(
+            style: CodeEditorStyle(
               fontSize: 16,
               textColor: Colors.black,
               cursorColor: Colors.black,
               selectionColor: Colors.grey,
+              codeTheme: CodeHighlightTheme(
+                languages: {
+                  'markdown': CodeHighlightThemeMode(
+                    mode: langMarkdown,
+                  ),
+                },
+                theme: atomOneLightTheme,
+              ),
             ),
             indicatorBuilder: (context, editingController, chunkController, notifier) {
               return Row(
