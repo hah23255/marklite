@@ -7,8 +7,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:re_editor/re_editor.dart';
-import 'package:re_highlight/languages/markdown.dart'; // Added for langMarkdown
-import 'package:re_highlight/styles/atom-one-light.dart'; // Added for atomOneLightTheme
+import 'package:re_highlight/languages/markdown.dart';
+import 'package:re_highlight/styles/atom-one-light.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -847,14 +847,15 @@ class DialogService {
         title: const Text('About MarkLite'),
         content: SizedBox(
           width: 300,
-          height: 120,
+          height: 140,
           child: Markdown(
             data: '''
 **MarkLite**  
 Lightweight Markdown Viewer/Editor  
 Version: 1.0.0  
 Author: Mike Chilson  
-Email: [emailem@mikechilson.com](mailto:emailem@mikechilson.com?subject=MarkLite%20Support)
+Email: [emailem@mikechilson.com](mailto:emailem@mikechilson.com?subject=MarkLite%20Support)  
+Copyright ${DateTime.now().year}, Mike Chilson
             ''',
             padding: EdgeInsets.zero,
           ),
@@ -1252,7 +1253,7 @@ class ToolbarWidget extends StatelessWidget {
           ),
           style: TextButton.styleFrom(
             padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
-            side: const BorderSide(color: Colors.black),
+            side: BorderSide(color: Colors.black),
             iconColor: Colors.black,
             textStyle: const TextStyle(color: Colors.black),
           ),
