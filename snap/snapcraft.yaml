@@ -27,11 +27,5 @@ apps:
 parts:
   marklite:
     source: .
-    source-exclude:
-      - build
     plugin: flutter
-    flutter-target: lib/main.dart
-    override-build: |
-      snapcraftctl build
-      flutter clean
-      flutter build linux --release
+    flutter-target: lib/main.dart # The main entry-point file of the application
