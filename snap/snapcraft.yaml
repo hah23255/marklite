@@ -1,0 +1,31 @@
+name: marklite
+title: MarkLite
+version: 0.1.0
+summary: Lightweight Markdown Viewer/Editor For Linux
+description: MarkLite is a open source, lightweight Mark-Down Viewer and Editor for Linux. I wrote MarkLite out of frustration for having to load a feature heavy Markdown editor to just view or make a quick change.
+license: MIT 
+type: app
+
+confinement: strict
+base: core22
+grade: stable
+
+slots:
+  dbus-marklite: # adjust accordingly to your app name
+    interface: dbus
+    bus: session
+    name: org.bar.marklite # adjust accordingly to your app name and
+    
+apps:
+  marklite:
+    command: marklite
+    extensions: [gnome] # gnome includes the libraries required by flutter
+    plugs:
+    - network
+    slots:
+      - dbus-marklite
+parts:
+  marklite:
+    source: .
+    plugin: flutter
+    flutter-target: lib/main.dart # The main entry-point file of the application
