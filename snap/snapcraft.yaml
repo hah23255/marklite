@@ -29,3 +29,11 @@ parts:
     source: .
     plugin: flutter
     flutter-target: lib/main.dart # The main entry-point file of the application
+    flutter-revision: stable # or specific version like "3.16.5"
+    build-packages:
+      - git
+      - clang
+      - cmake
+      - ninja-build
+      - pkg-config
+      - libgtk-3-dev   
