@@ -2,7 +2,7 @@
 Name=MarkLite
 Comment=Lightweight Markdown Viewer/Editor For Linux
 Exec=marklite 
-Icon=${SNAP}/meta/gui/marklite-logo-128x128.png # Replace name with your app name.
+Icon=${SNAP}/meta/gui/marklite-logo-128x128.png
 Terminal=false
 Type=Application
-Categories=Programming; # Adjust accordingly your snap category.
+Categories=Programming; 

@@ -9,19 +9,26 @@ type: app
 confinement: strict
 base: core22
 grade: stable
+icon: snap/gui/marklite-logo-128x128.png
 
 slots:
   dbus-marklite: # adjust accordingly to your app name
     interface: dbus
     bus: session
-    name: org.bar.marklite # adjust accordingly to your app name and
+    name: com.mikechilson.marklite # adjust accordingly to your app name and
     
 apps:
   marklite:
     command: marklite
     extensions: [gnome] # gnome includes the libraries required by flutter
     plugs:
-    - network
+      - desktop
+      - desktop-legacy
+      - wayland
+      - x11
+      - home
+      - removable-media  # for file picker
+      - network          # sometimes needed for clipboard
     slots:
       - dbus-marklite
 parts:
@@ -29,7 +36,6 @@ parts:
     source: .
     plugin: flutter
     flutter-target: lib/main.dart # The main entry-point file of the application
-    flutter-revision: stable # or specific version like "3.16.5"
     build-packages:
       - git
       - clang
