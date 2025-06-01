@@ -855,6 +855,7 @@ Lightweight Markdown Viewer/Editor
 Version: 1.0.0  
 Author: Mike Chilson  
 Email: [emailem@mikechilson.com](mailto:emailem@mikechilson.com?subject=MarkLite%20Support)  
+Web: [https://marklite.app](https://marklite.app)  
 Copyright ${DateTime.now().year}, Mike Chilson
             ''',
             padding: EdgeInsets.zero,

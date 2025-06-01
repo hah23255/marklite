@@ -3,12 +3,12 @@
 *.log
 *.pyc
 *.swp
+*.snap
 .DS_Store
 .atom/
 .build/
 .buildlog/
 .history
-.snap
 .svn/
 .swiftpm/
 migrate_working_dir/
