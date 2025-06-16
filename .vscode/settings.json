@@ -1,3 +1,6 @@
 {
-  "cmake.sourceDirectory": "/home/mike/dart_projects/marklite/linux"
+  "cmake.sourceDirectory": "/home/mike/dart_projects/marklite/linux",
+  "cSpell.words": [
+    "Chilson"
+  ]
 }
