@@ -1480,7 +1480,6 @@ class _Shortcuts {
 
 /// Either type for handling success or failure.
 typedef Either<L, R> = Object;
-
 class Left<L, R> {
   final L value;
   const Left(this.value);
