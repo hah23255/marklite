@@ -45,10 +45,10 @@ class MarkdownEditorScreen extends StatefulWidget {
 
 class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
   final CodeLineEditingController _controller = CodeLineEditingController.fromText(
-    '# Welcome to MarkLite\n\nType your Markdown here...',
+    '# Welcome to MarkLite\n\n### We love markdown!\n\nType your Markdown here...',
   );
-  String _markdownText = '# Welcome to MarkLite\n\nType your Markdown here...';
-  String _lastSavedContent = '# Welcome to MarkLite\n\nType your Markdown here...';
+  String _markdownText = '# Welcome to MarkLite\n\n### We love markdown!\n\nType your Markdown here...';
+  String _lastSavedContent = '# Welcome to MarkLite\n\n### We love markdown!\n\nType your Markdown here...';
   bool _isViewMode = true;
   final FocusNode _textFieldFocusNode = FocusNode();
   final FileService _fileService = FileService();
