@@ -7,7 +7,6 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:marklite/main.dart';
 
 void
@@ -19,7 +18,7 @@ main() {
     ) async {
       // Build our app and trigger a frame.
       await tester.pumpWidget(
-        const MyApp(),
+        const MarkdownEditorApp(),
       );
 
       // Verify that our counter starts at 0.

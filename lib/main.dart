@@ -155,7 +155,9 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
   void _updateCursorPosition() {
     final text = _controller.text;
     final selection = _controller.selection;
-    if (selection == null || text.isEmpty) {
+    
+    // Check if text is empty or selection indices are invalid
+    if (text.isEmpty || selection.baseIndex < 0 || selection.baseOffset < 0) {
       _cursorPosition.value = const CursorPosition(1, 1);
       return;
     }
@@ -279,31 +281,38 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
     _updateCursorPosition();
   }
 
-  /// Handles text changes in the editor, implementing overwrite mode if Insert is off.
-  void _onTextFieldChanged() {
-    if (_isInsertMode.value) {
-      _onControllerChanged();
-      return;
-    } else {
-      final selection = _controller.selection;
-      if (selection == null) return;
-
-      final position = CodeLinePosition(index: selection.baseIndex, offset: selection.baseOffset);
-      final offset = _positionToOffset(position);
-      if (offset < 0 || offset >= _controller.text.length) return;
-
-      _onControllerChanged();
-
-      // Adjust the selection to prevent the cursor from moving forward in overwrite mode
-      final newPosition = _offsetToPosition(offset);
-      _controller.selection = CodeLineSelection(
-        baseIndex: newPosition.index,
-        baseOffset: newPosition.offset,
-        extentIndex: newPosition.index,
-        extentOffset: newPosition.offset,
-      );
-    }
+/// Handles text changes in the editor, implementing overwrite mode if Insert is off.
+void _onTextFieldChanged() {
+  if (_isInsertMode.value) {
+    _onControllerChanged();
+    return;
   }
+
+  final selection = _controller.selection;
+  final text = _controller.text;
+
+  // Check for invalid selection
+  if (text.isEmpty || selection.baseIndex < 0 || selection.baseOffset < 0) {
+    return;
+  }
+
+  final position = CodeLinePosition(index: selection.baseIndex, offset: selection.baseOffset);
+  final offset = _positionToOffset(position);
+  if (offset < 0 || offset >= text.length) {
+    return;
+  }
+
+  _onControllerChanged();
+
+  // Adjust the selection to prevent the cursor from moving forward in overwrite mode
+  final newPosition = _offsetToPosition(offset);
+  _controller.selection = CodeLineSelection(
+    baseIndex: newPosition.index,
+    baseOffset: newPosition.offset,
+    extentIndex: newPosition.index,
+    extentOffset: newPosition.offset,
+  );
+}
 
   /// Checks for unsaved changes and prompts the user if necessary.
   Future<bool> _checkUnsavedChanges(String action) async {
@@ -1393,7 +1402,8 @@ class _Shortcuts {
   }
 
   static void copy(CodeLineEditingController controller) {
-    if (controller.selection == null) return;
+    // Check if selection is collapsed (no text selected)
+    if (controller.selection.isCollapsed) return;
 
     final baseIndex = controller.selection!.baseIndex;
     final baseOffset = controller.selection!.baseOffset;
