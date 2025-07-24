@@ -70,7 +70,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
     windowManager.setTitle('MarkLite');
 
     RawKeyboard.instance.addListener(_handleKeyEvent);
-
+    
     final args = Platform.executableArguments;
     if (args.isNotEmpty && args.first.endsWith('.md')) {
       _fileService.loadFileFromPath(args.first).then((result) {
@@ -1366,12 +1366,12 @@ class _Shortcuts {
   static void _goToLineAction() {}
 
   static void cut(CodeLineEditingController controller) {
-    if (controller.selection == null) return;
+    if (controller.selection.isCollapsed) return;
 
-    final baseIndex = controller.selection!.baseIndex;
-    final baseOffset = controller.selection!.baseOffset;
-    final extentIndex = controller.selection!.extentIndex;
-    final extentOffset = controller.selection!.extentOffset;
+    final baseIndex = controller.selection.baseIndex;
+    final baseOffset = controller.selection.baseOffset;
+    final extentIndex = controller.selection.extentIndex;
+    final extentOffset = controller.selection.extentOffset;
 
     int baseCharOffset = 0;
     int extentCharOffset = 0;
@@ -1405,10 +1405,10 @@ class _Shortcuts {
     // Check if selection is collapsed (no text selected)
     if (controller.selection.isCollapsed) return;
 
-    final baseIndex = controller.selection!.baseIndex;
-    final baseOffset = controller.selection!.baseOffset;
-    final extentIndex = controller.selection!.extentIndex;
-    final extentOffset = controller.selection!.extentOffset;
+    final baseIndex = controller.selection.baseIndex;
+    final baseOffset = controller.selection.baseOffset;
+    final extentIndex = controller.selection.extentIndex;
+    final extentOffset = controller.selection.extentOffset;
 
     int baseCharOffset = 0;
     int extentCharOffset = 0;
@@ -1433,57 +1433,83 @@ class _Shortcuts {
 
   static Future<void> paste(CodeLineEditingController controller) async {
     final clipboardData = await Clipboard.getData('text/plain');
-    if (clipboardData != null && clipboardData.text != null) {
-      final selection = controller.selection ?? CodeLineSelection(
+    if (clipboardData == null || clipboardData.text == null || clipboardData.text!.isEmpty) {
+      return; // Skip if no valid clipboard text
+    }
+
+    final selection = controller.selection;
+
+    // Compute start and end offsets for the current selection
+    int baseCharOffset = 0;
+    int extentCharOffset = 0;
+    int currentOffset = 0;
+    final lines = controller.codeLines;
+    for (int i = 0; i < lines.length; i++) {
+      final lineLength = lines[i].text.length + 1; // +1 for newline
+      if (i == selection.baseIndex) {
+        baseCharOffset = currentOffset + selection.baseOffset;
+      }
+      if (i == selection.extentIndex) {
+        extentCharOffset = currentOffset + selection.extentOffset;
+        break;
+      }
+      currentOffset += lineLength;
+    }
+
+    // Determine the range to replace (handles both forward and backward selections)
+    final startOffset = baseCharOffset < extentCharOffset ? baseCharOffset : extentCharOffset;
+    final endOffset = baseCharOffset < extentCharOffset ? extentCharOffset : baseCharOffset;
+
+    // Replace the selected text with clipboard content
+    controller.text = controller.text.replaceRange(
+      startOffset,
+      endOffset,
+      clipboardData.text!,
+    );
+
+    // Compute new cursor position after pasting
+    final newOffset = startOffset + clipboardData.text!.length;
+    int newOffsetSoFar = 0;
+    int newLine = 0;
+    // Re-fetch codeLines to reflect the updated text
+    final updatedLines = controller.codeLines;
+    if (updatedLines.isEmpty) {
+      // Handle empty document case
+      controller.selection = CodeLineSelection(
         baseIndex: 0,
-        baseOffset: 0,
+        baseOffset: newOffset,
         extentIndex: 0,
-        extentOffset: 0,
+        extentOffset: newOffset,
       );
+      return;
+    }
 
-      int baseCharOffset = 0;
-      int extentCharOffset = 0;
-      int currentOffset = 0;
-      final lines = controller.codeLines;
-      for (int i = 0; i < lines.length; i++) {
-        final lineLength = lines[i].text.length + 1;
-        if (i == selection.baseIndex) {
-          baseCharOffset = (currentOffset + selection.baseOffset).toInt();
-        }
-        if (i == selection.extentIndex) {
-          extentCharOffset = (currentOffset + selection.extentOffset).toInt();
-          break;
-        }
-        currentOffset += lineLength;
+    for (int i = 0; i < updatedLines.length; i++) {
+      final lineLength = updatedLines[i].text.length + 1; // +1 for newline
+      if (newOffsetSoFar + lineLength > newOffset) {
+        final newColumn = newOffset - newOffsetSoFar;
+        controller.selection = CodeLineSelection(
+          baseIndex: newLine,
+          baseOffset: newColumn,
+          extentIndex: newLine,
+          extentOffset: newColumn,
+        );
+        break;
       }
+      newOffsetSoFar += lineLength;
+      newLine++;
+    }
 
-      final startOffset = baseCharOffset < extentCharOffset ? baseCharOffset : extentCharOffset;
-      final endOffset = baseCharOffset < extentCharOffset ? extentCharOffset : baseCharOffset;
-
-      controller.text = controller.text.replaceRange(
-        startOffset,
-        endOffset,
-        clipboardData.text!,
+    // If newOffset exceeds all lines, place cursor at the end of the last line
+    if (newLine >= updatedLines.length) {
+      final lastLine = updatedLines.isNotEmpty ? updatedLines.length - 1 : 0;
+      final lastLineLength = updatedLines.isNotEmpty ? updatedLines[lastLine].text.length : 0;
+      controller.selection = CodeLineSelection(
+        baseIndex: lastLine,
+        baseOffset: lastLineLength,
+        extentIndex: lastLine,
+        extentOffset: lastLineLength,
       );
-
-      final newOffset = startOffset + clipboardData.text!.length;
-      int newOffsetSoFar = 0;
-      int newLine = 0;
-      for (int i = 0; i < lines.length; i++) {
-        final lineLength = lines[i].text.length + 1;
-        if (newOffsetSoFar + lineLength > newOffset) {
-          final newColumn = newOffset - newOffsetSoFar;
-          controller.selection = CodeLineSelection(
-            baseIndex: newLine,
-            baseOffset: newColumn,
-            extentIndex: newLine,
-            extentOffset: newColumn,
-          );
-          break;
-        }
-        newOffsetSoFar += lineLength;
-        newLine++;
-      }
     }
   }
 }
