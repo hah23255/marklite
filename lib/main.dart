@@ -396,7 +396,7 @@ void _onTextFieldChanged() {
               padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
               child: ToolbarWidget(
                 isViewMode: _isViewMode,
-                hasSelection: !_isViewMode && (_controller.selection != null),
+                hasSelection: !_isViewMode && !_controller.selection.isCollapsed,
                 onNew: _newFile,
                 onOpen: _openFile,
                 onSave: _saveFile,
@@ -678,8 +678,8 @@ class SearchHighlightBuilder extends MarkdownElementBuilder {
 
   @override
   Widget? visitText(md.Text text, TextStyle? style) {
-    final content = text.textContent ?? '';
-    if (currentMatchIndex < 0 ||
+    final content = text.textContent;
+    if (currentMatchIndex < 0 || 
         currentMatchIndex >= searchMatches.length ||
         searchQuery.isEmpty) {
       return Text(content, style: style);
@@ -1320,7 +1320,7 @@ class _Shortcuts {
 
       if (hasTrigger && hasControl && hasShift) {
         if (action == _cutAction || action == _copyAction) {
-          if (!isViewMode && controller.selection != null) {
+          if (!isViewMode && !controller.selection.isCollapsed) {
             action();
           }
         } else if (action == _pasteAction) {
