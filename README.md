@@ -50,3 +50,5 @@ The shortcut keys supported by the MarkLite editor are as follows:
 - Replace (Alt + Control/Command + F) 
 - Save (Control/Command + S) 
 
+### Final Thoughts
+Remember that MarkLate is only a lightweight viewer/editor and does not have the full IDE dynamic syntax analysis and other features. This application is focused on speed not features.
