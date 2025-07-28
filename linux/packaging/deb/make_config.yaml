@@ -1,0 +1,32 @@
+display_name: MarkLite
+package_name: marklite
+
+maintainer:
+  name: Mike Chilson
+  email: emailme@mikechilson.com
+
+priority: optional
+section: x11
+installed_size: 21000
+
+dependencies:
+  - libgtk-3-0
+
+essential: false
+
+icon: linux/icons/marklite-logo-128x128.png
+
+postuninstall_scripts:
+  - echo "Sorry to see you go. :-("
+
+keywords:
+  - Markdown
+  - MarkLite
+
+generic_name: MarkLite 
+
+categories:
+  - Development
+  - Utility
+
+startup_notify: true
