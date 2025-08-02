@@ -1471,7 +1471,7 @@ class DialogService {
                     '''
 **MarkLite**  
 Lightweight Markdown Viewer/Editor  
-Version: 1.0.0  
+Version: 0.1.1  
 Author: Mike Chilson  
 Email: [emailem@mikechilson.com](mailto:emailem@mikechilson.com?subject=MarkLite%20Support)  
 Web: [https://marklite.app](https://marklite.app)  
