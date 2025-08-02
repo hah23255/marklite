@@ -10,27 +10,20 @@ import 'package:re_editor/re_editor.dart';
 import 'package:re_highlight/languages/markdown.dart';
 import 'package:re_highlight/styles/atom-one-light.dart';
 
-void
-main() async {
+void main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   await windowManager.ensureInitialized();
-  runApp(
-    const MarkdownEditorApp(),
-  );
+  runApp(MarkdownEditorApp(initialArgs: args));
 }
 
 /// The main application widget for MarkLite.
-class MarkdownEditorApp
-    extends
-        StatelessWidget {
-  const MarkdownEditorApp({
-    super.key,
-  });
+class MarkdownEditorApp extends StatelessWidget {
+  final List<String> initialArgs;
+
+  const MarkdownEditorApp({super.key, this.initialArgs = const []});
 
   @override
-  Widget build(
-    BuildContext context,
-  ) {
+  Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'MarkLite',
@@ -39,24 +32,19 @@ class MarkdownEditorApp
         primaryColor: Colors.black,
         useMaterial3: true,
       ),
-      home: const MarkdownEditorScreen(),
+      home: MarkdownEditorScreen(initialArgs: initialArgs),
     );
   }
 }
 
 /// The main screen for editing and viewing Markdown files.
-class MarkdownEditorScreen
-    extends
-        StatefulWidget {
-  const MarkdownEditorScreen({
-    super.key,
-  });
+class MarkdownEditorScreen extends StatefulWidget {
+  final List<String> initialArgs;
+
+  const MarkdownEditorScreen({super.key, this.initialArgs = const []});
 
   @override
-  State<
-    MarkdownEditorScreen
-  >
-  createState() => _MarkdownEditorScreenState();
+  State<MarkdownEditorScreen> createState() => _MarkdownEditorScreenState();
 }
 
 class _MarkdownEditorScreenState
@@ -116,51 +104,30 @@ class _MarkdownEditorScreenState
   void initState() {
     super.initState();
 
-    windowManager.setTitle(
-      'MarkLite',
-    );
+    windowManager.setTitle('MarkLite');
 
-    RawKeyboard.instance.addListener(
-      _handleKeyEvent,
-    );
+    RawKeyboard.instance.addListener(_handleKeyEvent);
 
-    final args = Platform.executableArguments;
-    if (args.isNotEmpty &&
-        args.first.endsWith(
-          '.md',
-        )) {
-      _fileService
-          .loadFileFromPath(
-            args.first,
-          )
-          .then(
-            (
-              result,
-            ) {
-              result.fold(
-                (
-                  error,
-                ) => _dialogService.showError(
-                  context,
-                  error,
-                ),
-                (
-                  data,
-                ) => _updateState(
-                  data.content,
-                  data.file,
-                  newFile: false,
-                ),
-              );
-            },
-          );
-    }
-
-    _updateDocumentStats();
-    _controller.addListener(
-      _onControllerChanged,
-    );
+    // Process command-line arguments
+    if (widget.initialArgs.isNotEmpty && widget.initialArgs.first.endsWith('.md')) {
+      // Delay file loading to ensure context is available
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _fileService.loadFileFromPath(widget.initialArgs.first).then(
+          (result) {
+            result.fold(
+              (error) => _dialogService.showError(context, error),
+              (data) => _updateState(data.content, data.file, newFile: false),
+            );
+          },
+        );
+      });
   }
+
+  _updateDocumentStats();
+  _controller.addListener(_onControllerChanged);
+}
+
+
 
   @override
   void dispose() {
