@@ -9,6 +9,9 @@ MarkLite is a lightweight Mark-Down Viewer and Editor I wrote in frustration for
 - Dart - Version 3.9.0
 - Flutter - Version 3.33.0
 
+### Download
+You can download the current .deb package by clicking on the "1 Release" link on the right side of this repository.
+
 ### Overview
 Basically the way MarkLite works is it opens in a viewer mode. You can either read the Markdown document then close it or simply click the Edit button to edit it. Edit mode is a full features edit with features like Find, Got Line, Line Numbers, Syntax Highlighting and Key Commands.
 
