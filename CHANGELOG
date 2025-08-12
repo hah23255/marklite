@@ -1,3 +1,11 @@
-Version 0.1.1   August 2, 2025  - Fixed small command line bug 
+Version 0.1.2 - August 12, 2025  
+- Rewrote and redesigned the find/replace to fix bugs and support replace function.
+- Updated documentation in README.md.
+- Changed email address in help dialog.
+- Cleaned up a few unused dependencies.
 
-Version 0.1.0   June 2, 2025    - Initial version rolled out.
+Version 0.1.1 - August 2, 2025  
+- Fixed small command line bug 
+
+Version 0.1.0 - June 2, 2025    
+- Initial version rolled out.
