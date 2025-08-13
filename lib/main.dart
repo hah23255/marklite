@@ -2,14 +2,14 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart'; // for AppLifecycleListener, AppExitResponse
+import 'dart:ui' show AppExitResponse; // keep this for the enum
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:window_manager/window_manager.dart';
-//import 'package:markdown/markdown.dart' as md;
 import 'package:re_editor/re_editor.dart';
 import 'package:re_highlight/languages/markdown.dart';
 import 'package:re_highlight/styles/atom-one-light.dart';
-///import 'package:collection/collection.dart';
 
 void main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -48,13 +48,17 @@ class MarkdownEditorScreen extends StatefulWidget {
   State<MarkdownEditorScreen> createState() => _MarkdownEditorScreenState();
 }
 
-class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
+class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with WindowListener {
   final CodeLineEditingController _controller = CodeLineEditingController.fromText(
     '# Welcome to MarkLite\n\n### We love markdown!\n\nType your Markdown here...',
+    const CodeLineOptions().copyWith(indentSize: 4),
+  
   );
   String _markdownText = '# Welcome to MarkLite\n\n### We love markdown!\n\nType your Markdown here...';
   String _lastSavedContent = '# Welcome to MarkLite\n\n### We love markdown!\n\nType your Markdown here...';
   bool _isViewMode = true;
+  bool _isProgrammaticQuit = false;
+  late final AppLifecycleListener _lifecycle;
   final FocusNode _textFieldFocusNode = FocusNode();
   final FileService _fileService = FileService();
   final DialogService _dialogService = DialogService();
@@ -70,6 +74,17 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
   @override
   void initState() {
     super.initState();
+
+    windowManager.addListener(this);
+    windowManager.setPreventClose(true); // intercept window X (close)
+
+    _lifecycle = AppLifecycleListener(
+      onExitRequested: () async {
+        // Treat OS-initiated exit like clicking X: Save -> stay open
+        final ok = await _checkUnsavedChanges('quitting', proceedOnSave: false);
+        return ok ? AppExitResponse.exit : AppExitResponse.cancel;
+      },
+    );
 
     windowManager.setTitle('MarkLite');
 
@@ -94,6 +109,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _debounceTimer?.cancel();
     _controller.dispose();
     _textFieldFocusNode.dispose();
@@ -101,8 +117,35 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
     _isInsertMode.dispose();
     _isCapsLockOn.dispose();
     _documentStats.dispose();
+    windowManager.removeListener(this);
     RawKeyboard.instance.removeListener(_handleKeyEvent);
     super.dispose();
+  }
+
+ @override
+  void onWindowClose() async {
+    if (_isProgrammaticQuit) {
+      // Quit command: Save -> close; Discard -> close; Cancel -> stay
+      final ok = await _checkUnsavedChanges('quitting', proceedOnSave: false);
+      if (ok) {
+        await windowManager.setPreventClose(false);
+        await windowManager.close(); // will actually close now
+        return;
+      } else {
+        _isProgrammaticQuit = false; // reset since we’re not quitting anymore
+        return; // stay open
+      }
+    } else {
+      // Window X: Save -> stay; Discard -> close; Cancel -> stay
+      final ok = await _checkUnsavedChanges('quitting', proceedOnSave: false);
+      if (ok) {
+        await windowManager.setPreventClose(false);
+        await windowManager.close();
+        return;
+      } else {
+        return; // stay open
+      }
+    }
   }
 
   int _positionToOffset(CodeLinePosition position) {
@@ -254,7 +297,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
   }
 
   /// Checks for unsaved changes and prompts the user if necessary.
-  Future<bool> _checkUnsavedChanges(String action) async {
+  Future<bool> _checkUnsavedChanges(String action, {bool proceedOnSave = true}) async {
     if (_controller.text == _lastSavedContent) {
       return true;
     }
@@ -269,8 +312,18 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
       content: _controller.text,
     );
 
-    // Proceed if the user chooses "Save" (after saving) or "Discard"
-    return result == UnsavedChangesAction.save || result == UnsavedChangesAction.discard;
+    // If the user chose "Save", we've already saved inside the dialog service.
+    // Return whether the caller wants to proceed (close) after saving.
+    if (result == UnsavedChangesAction.save) {
+      return proceedOnSave; // true -> close, false -> stay open
+    }
+
+    if (result == UnsavedChangesAction.discard) {
+      return true; // proceed with close
+    }
+
+    // Cancel (or dialog dismissed)
+    return false;
   }
 
   /// Moves the cursor to the specified line number.
@@ -383,7 +436,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
         child: Container(
           padding: const EdgeInsets.all(8.0),
           decoration: BoxDecoration(
-            border: Border.all(color: Colors.black),
+            border: Border.all(color: Colors.grey),
             borderRadius: BorderRadius.circular(4.0),
           ),
           child: CodeEditor(
@@ -506,10 +559,11 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> {
 
   /// Quits the application.
   void _quitApp() async {
-    if (await _checkUnsavedChanges('quitting')) {
-      SystemNavigator.pop();
-    }
+    _isProgrammaticQuit = true;
+    await windowManager.close(); // will route through onWindowClose()
   }
+
+
 
   void _showAboutDialog() {
     _dialogService.showAbout(context);

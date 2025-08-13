@@ -3,6 +3,8 @@ Version 0.1.2 - August 12, 2025
 - Updated documentation in README.md.
 - Changed email address in help dialog.
 - Cleaned up a few unused dependencies.
+- Fixed Tab and Shift Tab (set to 4 spaces).
+- Fixed Save on close window not firing if needed.
 
 Version 0.1.1 - August 2, 2025  
 - Fixed small command line bug 
