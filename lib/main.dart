@@ -67,6 +67,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
   bool _isProcessingShortcut = false;
   bool _showFindPanel = false;
   final CodeScrollController _scrollController = CodeScrollController();
+  final double _estimatedLineHeight = 20.0; // Keep in sync with editor fontSize
 
   @override
   void initState() {
@@ -324,6 +325,19 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
   }
 
   /// Moves the cursor to the specified line number.
+  void _scrollToLineIndex(int lineIndex) {
+    if (lineIndex < 0) return;
+    try {
+      _scrollController.verticalScroller.animateTo(
+        lineIndex * _estimatedLineHeight,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOut,
+      );
+    } catch (_) {
+      // Ignore if scrolling not yet attached
+    }
+  }
+
   void _goToLine(int lineNumber) {
     final text = _controller.text;
     final lines = text.split('\n');
@@ -344,6 +358,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
       extentIndex: position.index,
       extentOffset: position.offset,
     );
+    _scrollToLineIndex(lineNumber - 1);
     _textFieldFocusNode.requestFocus();
     _onControllerChanged();
     _updateCursorPosition();
