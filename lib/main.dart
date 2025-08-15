@@ -2,8 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart'; // for AppLifecycleListener, AppExitResponse
-import 'dart:ui' show AppExitResponse; // keep this for the enum
+import 'dart:ui' show AppExitResponse;
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:window_manager/window_manager.dart';
@@ -20,7 +19,6 @@ void main(List<String> args) async {
 /// The main application widget for MarkLite.
 class MarkdownEditorApp extends StatelessWidget {
   final List<String> initialArgs;
-
   const MarkdownEditorApp({super.key, this.initialArgs = const []});
 
   @override
@@ -41,7 +39,6 @@ class MarkdownEditorApp extends StatelessWidget {
 /// The main screen for editing and viewing Markdown files.
 class MarkdownEditorScreen extends StatefulWidget {
   final List<String> initialArgs;
-
   const MarkdownEditorScreen({super.key, this.initialArgs = const []});
 
   @override
@@ -562,8 +559,6 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
     _isProgrammaticQuit = true;
     await windowManager.close(); // will route through onWindowClose()
   }
-
-
 
   void _showAboutDialog() {
     _dialogService.showAbout(context);

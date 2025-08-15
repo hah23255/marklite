@@ -33,7 +33,6 @@ dependencies:
   flutter_markdown: ^0.7.7+1
   file_picker: ^10.2.1
   window_manager: ^0.5.1
-  #markdown: ^7.3.0
   re_editor: ^0.7.0
   re_highlight: ^0.0.3
   
