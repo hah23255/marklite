@@ -46,6 +46,18 @@ class MarkdownEditorScreen extends StatefulWidget {
 }
 
 class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with WindowListener {
+  // --- Save status indicators ---
+  final ValueNotifier<bool> _isSaving = ValueNotifier(false);
+  final ValueNotifier<String?> _saveMessage = ValueNotifier<String?>(null);
+  Timer? _saveMsgTimer;
+  void _setSaveMessage(String? msg, {Duration display = const Duration(seconds: 2)}) {
+    _saveMessage.value = msg;
+    _saveMsgTimer?.cancel();
+    if (msg != null && display.inMilliseconds > 0) {
+      _saveMsgTimer = Timer(display, () => _saveMessage.value = null);
+    }
+  }
+
   final CodeLineEditingController _controller = CodeLineEditingController.fromText(
     '# Welcome to MarkLite\n\n### We love markdown!\n\nType your Markdown here...',
     const CodeLineOptions().copyWith(indentSize: 4),
@@ -67,7 +79,6 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
   bool _isProcessingShortcut = false;
   bool _showFindPanel = false;
   final CodeScrollController _scrollController = CodeScrollController();
-  final double _estimatedLineHeight = 20.0; // Keep in sync with editor fontSize
 
   @override
   void initState() {
@@ -107,6 +118,8 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
 
   @override
   void dispose() {
+    _saveMsgTimer?.cancel();
+
     _lifecycle.dispose();
     _debounceTimer?.cancel();
     _controller.dispose();
@@ -325,19 +338,6 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
   }
 
   /// Moves the cursor to the specified line number.
-  void _scrollToLineIndex(int lineIndex) {
-    if (lineIndex < 0) return;
-    try {
-      _scrollController.verticalScroller.animateTo(
-        lineIndex * _estimatedLineHeight,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeInOut,
-      );
-    } catch (_) {
-      // Ignore if scrolling not yet attached
-    }
-  }
-
   void _goToLine(int lineNumber) {
     final text = _controller.text;
     final lines = text.split('\n');
@@ -358,7 +358,6 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
       extentIndex: position.index,
       extentOffset: position.offset,
     );
-    _scrollToLineIndex(lineNumber - 1);
     _textFieldFocusNode.requestFocus();
     _onControllerChanged();
     _updateCursorPosition();
@@ -430,12 +429,47 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
                 scrollController: _scrollController, // Pass scrollController
               ),
             if (!_isViewMode)
-              StatusBarWidget(
+              
+Row(
+  children: [
+    Expanded(
+      child: StatusBarWidget(
                 cursorPosition: _cursorPosition,
                 isInsertMode: _isInsertMode,
                 isCapsLockOn: _isCapsLockOn,
-                documentStats: _documentStats,
-              ),
+                documentStats: _documentStats),
+    ),
+    ValueListenableBuilder<bool>(
+      valueListenable: _isSaving,
+      builder: (context, saving, _) {
+        return ValueListenableBuilder<String?>(
+          valueListenable: _saveMessage,
+          builder: (context, msg, __) {
+            if (saving) {
+              return Row(
+                children: const [
+                  SizedBox(width: 12),
+                  SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2)),
+                  SizedBox(width: 6),
+                  Text('Saving...', style: TextStyle(fontSize: 12, color: Colors.black)),
+                ],
+              );
+            }
+            if (msg != null) {
+              return Row(
+                children: [
+                  const SizedBox(width: 12),
+                  Text(msg, style: const TextStyle(fontSize: 12, color: Colors.black)),
+                ],
+              );
+            }
+            return const SizedBox.shrink();
+          },
+        );
+      },
+    ),
+  ],
+),
           ],
         ),
       ),
@@ -537,37 +571,61 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
 
   /// Saves the current content to the associated file or prompts for Save As.
   void _saveFile() {
+    _isSaving.value = true;
+    _setSaveMessage('Saving...');
     _fileService.saveFile(_controller.text).then(
       (result) {
         result.fold(
-          (error) => _dialogService.showError(context, error),
+          (error) {
+            _isSaving.value = false;
+            _setSaveMessage('Save failed');
+            _dialogService.showError(context, error);
+          },
           (file) {
             if (file != null) {
               _updateState(_controller.text, file, newFile: false);
+              _isSaving.value = false;
+              _setSaveMessage('Saved');
             } else {
+              // No current file; delegate to Save As
+              _isSaving.value = false;
               _saveAsFile();
             }
           },
         );
       },
     );
-  }
+  
+}
 
   /// Prompts to save the current content to a new file.
   void _saveAsFile() {
+    _isSaving.value = true;
+    _setSaveMessage('Saving...');
     _fileService.saveAsFile(_controller.text).then(
       (result) {
         result.fold(
-          (error) => _dialogService.showError(context, error),
+          (error) {
+            _isSaving.value = false;
+            _setSaveMessage('Save failed');
+            _dialogService.showError(context, error);
+          },
           (file) {
             if (file != null) {
               _updateState(_controller.text, file, newFile: false);
+              _isSaving.value = false;
+              _setSaveMessage('Saved');
+            } else {
+              // User cancelled Save As
+              _isSaving.value = false;
+              _setSaveMessage(null);
             }
           },
         );
       },
     );
-  }
+  
+}
 
   /// Quits the application.
   void _quitApp() async {
@@ -616,9 +674,7 @@ class StatusBarWidget extends StatelessWidget {
   final ValueNotifier<bool> isInsertMode;
   final ValueNotifier<bool> isCapsLockOn;
   final ValueNotifier<DocumentStats> documentStats;
-
-  const StatusBarWidget({
-    super.key,
+  const StatusBarWidget({super.key,
     required this.cursorPosition,
     required this.isInsertMode,
     required this.isCapsLockOn,
@@ -663,8 +719,7 @@ class StatusBarWidget extends StatelessWidget {
               );
             },
           ),
-          const Spacer(),
-          ValueListenableBuilder<CursorPosition>(
+          const Spacer(),          ValueListenableBuilder<CursorPosition>(
             valueListenable: cursorPosition,
             builder: (context, position, child) {
               return Text(
