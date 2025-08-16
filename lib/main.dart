@@ -80,7 +80,11 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
   bool _showFindPanel = false;
   final CodeScrollController _scrollController = CodeScrollController();
 
-  @override
+  
+  // Estimated line height for smooth scrolling to a line (keep in sync with editor font size)
+  final double _estimatedLineHeight = 20.0;
+
+@override
   void initState() {
     super.initState();
 
@@ -338,6 +342,19 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
   }
 
   /// Moves the cursor to the specified line number.
+  /// Smoothly scroll the editor so that the given line index is visible.
+  void _scrollToLineIndex(int lineIndex) {
+    try {
+      _scrollController.verticalScroller.animateTo(
+        lineIndex * _estimatedLineHeight,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOut,
+      );
+    } catch (_) {
+      // If the scroll controller isn't attached yet, ignore.
+    }
+  }
+
   void _goToLine(int lineNumber) {
     final text = _controller.text;
     final lines = text.split('\n');
@@ -358,6 +375,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
       extentIndex: position.index,
       extentOffset: position.offset,
     );
+    _scrollToLineIndex(lineNumber - 1);
     _textFieldFocusNode.requestFocus();
     _onControllerChanged();
     _updateCursorPosition();
@@ -370,7 +388,31 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
       autofocus: true,
       onKey: (RawKeyEvent event) {
         if (event is RawKeyDownEvent) {
-          if (_isProcessingShortcut) return;
+          
+          // Treat numeric keypad Enter as a regular newline in edit mode
+          if (!_isViewMode && event.logicalKey == LogicalKeyboardKey.numpadEnter) {
+            final sel = _controller.selection;
+            final base = _positionToOffset(CodeLinePosition(index: sel.baseIndex, offset: sel.baseOffset));
+            final extent = _positionToOffset(CodeLinePosition(index: sel.extentIndex, offset: sel.extentOffset));
+            final startOffset = base < extent ? base : extent;
+            final endOffset = base < extent ? extent : base;
+
+            // Replace selection with a newline
+            final newText = _controller.text.replaceRange(startOffset, endOffset, '\n');
+            _controller.text = newText;
+
+            // Move caret to just after the newline
+            final newPos = _offsetToPosition(startOffset + 1);
+            _controller.selection = CodeLineSelection(
+              baseIndex: newPos.index,
+              baseOffset: newPos.offset,
+              extentIndex: newPos.index,
+              extentOffset: newPos.offset,
+            );
+            _onControllerChanged();
+            return;
+          }
+if (_isProcessingShortcut) return;
           _isProcessingShortcut = true;
           _Shortcuts.handleShortcut(
             event.logicalKey,

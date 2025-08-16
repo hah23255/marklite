@@ -6,6 +6,7 @@ Version 0.1.2 - August 14, 2025
 - Fixed Tab and Shift Tab (set to 4 spaces).
 - Fixed Save on close window not firing if needed.
 - Fixed goto line number not scrolling file.
+- Fixed [Enter] key on num pad not working.
 
 Version 0.1.1 - August 2, 2025  
 - Fixed small command line bug 

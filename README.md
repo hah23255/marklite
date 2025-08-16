@@ -10,7 +10,7 @@ MarkLite is a lightweight Mark-Down Viewer and Editor I wrote in frustration for
 - Flutter - Version 3.35.1
 
 ### Download
-You can download the current .deb package by clicking on the "1 Release" link on the right side of this repository.
+You can download the current .deb package by clicking on the "Releases" link on the right side of this repository.
 
 ### Overview
 Basically the way MarkLite works is it opens in a viewer mode. You can either read the Markdown document then close it or simply click the Edit button to edit it. Edit mode is a full features edit with features like Find, Got Line, Line Numbers, Syntax Highlighting and Key Commands.
@@ -51,6 +51,11 @@ The shortcut keys supported by the MarkLite editor are as follows:
 - Character transpose (Control + T) 
 - Fine/Replace (Control + F) 
 - Save (Control + S) 
+
+### Upcoming Features In Next Major Release
+- Drag and Drop files to viewer
+- Light / dark mode for application
+- Markdown help 
 
 ### Final Thoughts
 Remember that MarkLate is only a lightweight viewer/editor and does not have the full IDE dynamic syntax analysis and other features. 
