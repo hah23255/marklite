@@ -4,11 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'dart:ui' show AppExitResponse;
 import 'package:flutter_markdown/flutter_markdown.dart';
-import 'package:file_picker/file_picker.dart';
+import 'package:file_selector/file_selector.dart' as fs;
 import 'package:window_manager/window_manager.dart';
 import 'package:re_editor/re_editor.dart';
 import 'package:re_highlight/languages/markdown.dart';
 import 'package:re_highlight/styles/atom-one-light.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 void main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -1065,26 +1066,6 @@ class _CodeFindPanelViewState extends State<CodeFindPanelView> {
     return offset;
   }
 
-  //CodeLinePosition _offsetToPosition(int charOffset) {
-  //  final lines = widget.controller.codeLines;
-  //  int currentOffset = 0;
-  //  for (int i = 0; i < lines.length; i++) {
-  //    final lineLength = lines[i].text.length + 1; // +1 for newline
-  //    if (currentOffset + lineLength > charOffset) {
-  //      return CodeLinePosition(
-  //        index: i,
-  //        offset: charOffset - currentOffset,
-  //      );
-  //    }
-  //    currentOffset += lineLength;
-  //  }
-  //  // If offset is beyond the text, return the last position
-  //  return CodeLinePosition(
-  //    index: lines.length - 1,
-  //    offset: lines.last.text.length,
-  //  );
-  //}
-
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -1168,31 +1149,30 @@ class FileService {
   File? _currentFile;
 
   File? get currentFile => _currentFile;
-
   void setCurrentFile(File? file) => _currentFile = file;
 
+  /// Open a Markdown file via native dialog
   Future<Either<String, FileData>> openFile() async {
     try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['md'],
-        dialogTitle: 'Open Markdown File',
+      const md = fs.XTypeGroup(label: 'Markdown', extensions: <String>['md']);
+      final fs.XFile? picked = await fs.openFile(
+        acceptedTypeGroups: <fs.XTypeGroup>[md], // ← the one-liner you wanted
       );
-      if (result == null || result.files.single.path == null) {
-        return const Right(FileData('', null));
+      if (picked == null) {
+        return const Right(FileData('', null)); // user canceled
       }
-      final file = File(result.files.single.path!);
+      final file = File(picked.path);
       final content = await file.readAsString();
+      _currentFile = file;
       return Right(FileData(content, file));
     } catch (e) {
       return Left('Failed to open file: $e');
     }
   }
 
+  /// Save to the current file (no dialog)
   Future<Either<String, File?>> saveFile(String content) async {
-    if (_currentFile == null) {
-      return const Right(null);
-    }
+    if (_currentFile == null) return const Right(null);
     try {
       await _currentFile!.writeAsString(content);
       return Right(_currentFile);
@@ -1201,39 +1181,40 @@ class FileService {
     }
   }
 
+  /// Save As… (native dialog)
   Future<Either<String, File?>> saveAsFile(String content) async {
     try {
-      final outputPath = await FilePicker.platform.saveFile(
-        dialogTitle: 'Save Markdown File',
-        fileName: 'document.md',
-        allowedExtensions: ['md'],
-        type: FileType.custom,
+      final fs.FileSaveLocation? loc = await fs.getSaveLocation(
+        suggestedName: (_currentFile?.uri.pathSegments.isNotEmpty ?? false)
+            ? _currentFile!.uri.pathSegments.last
+            : 'document.md',
       );
-      if (outputPath == null) {
-        return const Right(null);
-      }
-      final file = File(outputPath);
+      if (loc == null) return const Right(null); // user canceled
+
+      final file = File(loc.path);
       await file.writeAsString(content);
+      _currentFile = file;
       return Right(file);
     } catch (e) {
       return Left('Failed to save file: $e');
     }
   }
 
-  Future<Either<String, FileData>> loadFileFromPath(String filePath) async {
+  /// Load file by a known path (e.g., CLI arg)
+  Future<Either<String, FileData>> loadFileFromPath(String path) async {
     try {
-      final file = File(filePath);
+      final file = File(path);
       if (await file.exists()) {
         final content = await file.readAsString();
+        _currentFile = file;
         return Right(FileData(content, file));
       }
-      return Left('File not found: $filePath');
+      return Left('File not found: $path');
     } catch (e) {
       return Left('Failed to open file: $e');
     }
   }
 }
-
 /// Data class for file content and associated file.
 class FileData {
   final String content;
@@ -1301,15 +1282,15 @@ class DialogService {
   }
 
   void showAbout(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('About MarkLite'),
-        content: SizedBox(
-          width: 300,
-          height: 140,
-          child: Markdown(
-            data: '''
+  showDialog(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('About MarkLite'),
+      content: SizedBox(
+        width: 300,
+        height: 140,
+        child: Markdown(
+          data: '''
 **MarkLite**  
 Lightweight Markdown Viewer/Editor  
 Version: 0.1.2  
@@ -1317,20 +1298,25 @@ Author: Mike Chilson
 Email: [marklite.viewer@gmail.com](mailto:marklite.viewer@gmail.com?subject=MarkLite%20Support)  
 Web: [https://marklite.app](https://marklite.app)  
 Copyright ${DateTime.now().year}, Mike Chilson
-            ''',
-            padding: EdgeInsets.zero,
-          ),
+          ''',
+          padding: EdgeInsets.zero,
+          onTapLink: (text, href, title) async {
+            if (href == null) return;
+            final uri = Uri.parse(href);
+            await launchUrl(uri, mode: LaunchMode.externalApplication);
+          },
         ),
-        actions: [
-          TextButton(
-            style: _blackButtonStyle,
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('OK'),
-          ),
-        ],
       ),
-    );
-  }
+      actions: [
+        TextButton(
+          style: _blackButtonStyle,
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('OK'),
+        ),
+      ],
+    ),
+  );
+}
 
   Future<UnsavedChangesAction> showUnsavedChangesDialog(
     BuildContext context, {

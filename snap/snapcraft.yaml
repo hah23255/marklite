@@ -1,6 +1,6 @@
 name: marklite
 title: MarkLite
-version: 0.1.1
+version: 0.1.3
 summary: Lightweight Markdown Viewer/Editor For Linux
 description: MarkLite is a open source, lightweight Mark-Down Viewer and Editor for Linux. I wrote MarkLite out of frustration for having to load a feature heavy Markdown editor to just view or make a quick change.
 license: MIT
@@ -72,7 +72,6 @@ parts:
       - libegl1
       - libglib2.0-0
       - gsettings-desktop-schemas
-      - zenity
       - libnotify-bin
       - librsvg2-common
       - adwaita-icon-theme

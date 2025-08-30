@@ -1,13 +1,13 @@
 # MarkLite 
 https://MarkLite.app
 
-Version: 0.1.2
+Version: 0.1.3
 
 MarkLite is a lightweight Mark-Down Viewer and Editor I wrote in frustration for having to load a feature heavy Mark-Down editor to just view or make a quick change. 
 
 ### Crafted with the following tools
 - Dart - Version 3.9.0
-- Flutter - Version 3.35.1
+- Flutter - Version 3.35.2
 
 ### Download
 You can download the current .deb package by clicking on the "Releases" link on the right side of this repository.
@@ -58,5 +58,5 @@ The shortcut keys supported by the MarkLite editor are as follows:
 - Markdown help 
 
 ### Final Thoughts
-Remember that MarkLate is only a lightweight viewer/editor and does not have the full IDE dynamic syntax analysis and other features. 
+Remember that MarkLate is only a lightweight viewer/editor and does not have the full editor/IDE dynamic syntax analysis and other features. 
 This application is focused on being a fast viewer with light editing, not feature rich.
