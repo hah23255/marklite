@@ -17,7 +17,7 @@ void main(List<String> args) async {
   runApp(MarkdownEditorApp(initialArgs: args));
 }
 
-/// The main application widget for MarkLite.
+// The main application widget for MarkLite.
 class MarkdownEditorApp extends StatelessWidget {
   final List<String> initialArgs;
   const MarkdownEditorApp({super.key, this.initialArgs = const []});
@@ -62,7 +62,6 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
   final CodeLineEditingController _controller = CodeLineEditingController.fromText(
     '# Welcome to MarkLite\n\n### We love markdown!\n\nType your Markdown here...',
     const CodeLineOptions().copyWith(indentSize: 4),
-  
   );
   String _markdownText = '# Welcome to MarkLite\n\n### We love markdown!\n\nType your Markdown here...';
   String _lastSavedContent = '# Welcome to MarkLite\n\n### We love markdown!\n\nType your Markdown here...';
@@ -70,6 +69,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
   bool _isProgrammaticQuit = false;
   late final AppLifecycleListener _lifecycle;
   final FocusNode _textFieldFocusNode = FocusNode();
+  final FocusNode _keyboardFocusNode = FocusNode();
   final FileService _fileService = FileService();
   final DialogService _dialogService = DialogService();
   Timer? _debounceTimer;
@@ -81,11 +81,10 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
   bool _showFindPanel = false;
   final CodeScrollController _scrollController = CodeScrollController();
 
-  
   // Estimated line height for smooth scrolling to a line (keep in sync with editor font size)
   final double _estimatedLineHeight = 20.0;
 
-@override
+  @override
   void initState() {
     super.initState();
 
@@ -109,7 +108,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
         _fileService.loadFileFromPath(widget.initialArgs.first).then(
           (result) {
             result.fold(
-              (error) => _dialogService.showError(context, error),
+              (error) => _dialogService.showError(context, error, _keyboardFocusNode),
               (data) => _updateState(data.content, data.file, newFile: false),
             );
           },
@@ -119,6 +118,11 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
 
     _updateDocumentStats();
     _controller.addListener(_onControllerChanged);
+
+    // Request focus on init to ensure shortcuts work without clicking
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _keyboardFocusNode.requestFocus();
+    });
   }
 
   @override
@@ -129,6 +133,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
     _debounceTimer?.cancel();
     _controller.dispose();
     _textFieldFocusNode.dispose();
+    _keyboardFocusNode.dispose();
     _cursorPosition.dispose();
     _isInsertMode.dispose();
     _isCapsLockOn.dispose();
@@ -138,7 +143,13 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
     super.dispose();
   }
 
- @override
+  // Handle window focus changes to restore focus to _keyboardFocusNode
+  @override
+  void onWindowFocus() {
+    _keyboardFocusNode.requestFocus();
+  }
+
+  @override
   void onWindowClose() async {
     if (_isProgrammaticQuit) {
       // Quit command: Save -> close; Discard -> close; Cancel -> stay
@@ -148,7 +159,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
         await windowManager.close(); // will actually close now
         return;
       } else {
-        _isProgrammaticQuit = false; // reset since we’re not quitting anymore
+        _isProgrammaticQuit = false; // reset since we're not quitting anymore
         return; // stay open
       }
     } else {
@@ -275,6 +286,14 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
       _isViewMode = !_isViewMode;
     });
     _updateCursorPosition();
+    // Request focus based on mode, post-frame to avoid rebuild conflicts
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_isViewMode) {
+        _keyboardFocusNode.requestFocus();
+      } else {
+        _textFieldFocusNode.requestFocus();
+      }
+    });
   }
 
   void _onTextFieldChanged() {
@@ -312,7 +331,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
     );
   }
 
-  /// Checks for unsaved changes and prompts the user if necessary.
+  // Checks for unsaved changes and prompts the user if necessary.
   Future<bool> _checkUnsavedChanges(String action, {bool proceedOnSave = true}) async {
     if (_controller.text == _lastSavedContent) {
       return true;
@@ -326,6 +345,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
       updateState: _updateState,
       fileService: _fileService,
       content: _controller.text,
+      focusNode: _keyboardFocusNode, // Use _keyboardFocusNode for global dialogs
     );
 
     // If the user chose "Save", we've already saved inside the dialog service.
@@ -342,8 +362,8 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
     return false;
   }
 
-  /// Moves the cursor to the specified line number.
-  /// Smoothly scroll the editor so that the given line index is visible.
+  // Moves the cursor to the specified line number.
+  // Smoothly scroll the editor so that the given line index is visible.
   void _scrollToLineIndex(int lineIndex) {
     try {
       _scrollController.verticalScroller.animateTo(
@@ -360,7 +380,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
     final text = _controller.text;
     final lines = text.split('\n');
     if (lineNumber < 1 || lineNumber > lines.length) {
-      _dialogService.showError(context, 'Line number out of range.');
+      _dialogService.showError(context, 'Line number out of range.', _textFieldFocusNode);
       return;
     }
 
@@ -385,11 +405,11 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
   @override
   Widget build(BuildContext context) {
     return RawKeyboardListener(
-      focusNode: FocusNode(),
+      // Use _keyboardFocusNode for listener
+      focusNode: _keyboardFocusNode,
       autofocus: true,
       onKey: (RawKeyEvent event) {
         if (event is RawKeyDownEvent) {
-          
           // Treat numeric keypad Enter as a regular newline in edit mode
           if (!_isViewMode && event.logicalKey == LogicalKeyboardKey.numpadEnter) {
             final sel = _controller.selection;
@@ -413,8 +433,9 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
             _onControllerChanged();
             return;
           }
-if (_isProcessingShortcut) return;
+          if (_isProcessingShortcut) return;
           _isProcessingShortcut = true;
+          // Pass context and _keyboardFocusNode to handleShortcut
           _Shortcuts.handleShortcut(
             event.logicalKey,
             HardwareKeyboard.instance.logicalKeysPressed,
@@ -430,9 +451,18 @@ if (_isProcessingShortcut) return;
             _showGoToLineDialog,
             () {}, // Placeholder for findNext
             () {}, // Placeholder for findPrevious
+            context,
+            _keyboardFocusNode,
           );
-          Future.delayed(const Duration(milliseconds: 100), () {
+          // Increased debounce to 200ms and reset focus after shortcut
+          Future.delayed(const Duration(milliseconds: 200), () {
             _isProcessingShortcut = false;
+            FocusManager.instance.primaryFocus?.unfocus();
+            if (_isViewMode) {
+              _keyboardFocusNode.requestFocus();
+            } else {
+              _textFieldFocusNode.requestFocus();
+            }
           });
         }
       },
@@ -450,9 +480,9 @@ if (_isProcessingShortcut) return;
                 onSave: _saveFile,
                 onSaveAs: _saveAsFile,
                 onQuit: _quitApp,
-                onCut: () => _Shortcuts.cut(_controller),
-                onCopy: () => _Shortcuts.copy(_controller),
-                onPaste: () => _Shortcuts.paste(_controller),
+                onCut: () {}, // Disable toolbar cut, rely on re_editor
+                onCopy: () {}, // Disable toolbar copy, rely on re_editor
+                onPaste: () {}, // Disable toolbar paste, rely on re_editor
                 onFind: _showFindDialog,
                 onGoToLine: _showGoToLineDialog,
                 onAbout: _showAboutDialog,
@@ -472,47 +502,47 @@ if (_isProcessingShortcut) return;
                 scrollController: _scrollController, // Pass scrollController
               ),
             if (!_isViewMode)
-              
-Row(
-  children: [
-    Expanded(
-      child: StatusBarWidget(
-                cursorPosition: _cursorPosition,
-                isInsertMode: _isInsertMode,
-                isCapsLockOn: _isCapsLockOn,
-                documentStats: _documentStats),
-    ),
-    ValueListenableBuilder<bool>(
-      valueListenable: _isSaving,
-      builder: (context, saving, _) {
-        return ValueListenableBuilder<String?>(
-          valueListenable: _saveMessage,
-          builder: (context, msg, __) {
-            if (saving) {
-              return Row(
-                children: const [
-                  SizedBox(width: 12),
-                  SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2)),
-                  SizedBox(width: 6),
-                  Text('Saving...', style: TextStyle(fontSize: 12, color: Colors.black)),
-                ],
-              );
-            }
-            if (msg != null) {
-              return Row(
+              Row(
                 children: [
-                  const SizedBox(width: 12),
-                  Text(msg, style: const TextStyle(fontSize: 12, color: Colors.black)),
+                  Expanded(
+                    child: StatusBarWidget(
+                      cursorPosition: _cursorPosition,
+                      isInsertMode: _isInsertMode,
+                      isCapsLockOn: _isCapsLockOn,
+                      documentStats: _documentStats,
+                    ),
+                  ),
+                  ValueListenableBuilder<bool>(
+                    valueListenable: _isSaving,
+                    builder: (context, saving, _) {
+                      return ValueListenableBuilder<String?>(
+                        valueListenable: _saveMessage,
+                        builder: (context, msg, __) {
+                          if (saving) {
+                            return Row(
+                              children: const [
+                                SizedBox(width: 12),
+                                SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2)),
+                                SizedBox(width: 6),
+                                Text('Saving...', style: TextStyle(fontSize: 12, color: Colors.black)),
+                              ],
+                            );
+                          }
+                          if (msg != null) {
+                            return Row(
+                              children: [
+                                const SizedBox(width: 12),
+                                Text(msg, style: const TextStyle(fontSize: 12, color: Colors.black)),
+                              ],
+                            );
+                          }
+                          return const SizedBox.shrink();
+                        },
+                      );
+                    },
+                  ),
                 ],
-              );
-            }
-            return const SizedBox.shrink();
-          },
-        );
-      },
-    ),
-  ],
-),
+              ),
           ],
         ),
       ),
@@ -536,7 +566,7 @@ Row(
               fontSize: 16,
               textColor: Colors.black,
               cursorColor: Colors.black,
-              selectionColor: Colors.yellow.withOpacity(0.5),
+              selectionColor: const Color.fromARGB(255, 182, 182, 182).withOpacity(0.5),
               codeTheme: CodeHighlightTheme(
                 languages: {
                   'markdown': CodeHighlightThemeMode(mode: langMarkdown),
@@ -583,36 +613,53 @@ Row(
         ),
       );
 
-  /// Prompts to create a new file, clearing content and switching to edit mode.
   void _newFile() async {
     if (await _checkUnsavedChanges('creating a new file')) {
       _dialogService.showConfirmation(
         context,
         title: 'New File',
-        message: 'This will clear the current Markdown content. Proceed?',
+        message: 'This will clear the current Markdown document. Proceed?',
         onConfirm: () {
           _updateState('', null, newFile: true);
           Navigator.of(context).pop();
+          // Explicit focus restoration after dialog
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            _textFieldFocusNode.requestFocus();
+          });
         },
+        focusNode: _keyboardFocusNode, // Use _keyboardFocusNode for dialog
       );
     }
   }
 
-  /// Opens a Markdown file via file picker.
   void _openFile() async {
     if (await _checkUnsavedChanges('opening a file')) {
       _fileService.openFile().then(
         (result) {
           result.fold(
-            (error) => _dialogService.showError(context, error),
-            (data) => _updateState(data.content, data.file, newFile: false),
+            (error) => _dialogService.showError(context, error, _keyboardFocusNode),
+            (data) {
+              // Only update state if a file was selected
+              if (data.file != null) {
+                _updateState(data.content, data.file, newFile: false);
+              } else {
+                // print('File open cancelled, no state update');
+              }
+              // Reset focus after file picker
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (_isViewMode) {
+                  _keyboardFocusNode.requestFocus();
+                } else {
+                  _textFieldFocusNode.requestFocus();
+                }
+              });
+            },
           );
         },
       );
     }
   }
 
-  /// Saves the current content to the associated file or prompts for Save As.
   void _saveFile() {
     _isSaving.value = true;
     _setSaveMessage('Saving...');
@@ -622,13 +669,21 @@ Row(
           (error) {
             _isSaving.value = false;
             _setSaveMessage('Save failed');
-            _dialogService.showError(context, error);
+            _dialogService.showError(context, error, _keyboardFocusNode);
           },
           (file) {
             if (file != null) {
               _updateState(_controller.text, file, newFile: false);
               _isSaving.value = false;
               _setSaveMessage('Saved');
+              // Reset focus after save
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (_isViewMode) {
+                  _keyboardFocusNode.requestFocus();
+                } else {
+                  _textFieldFocusNode.requestFocus();
+                }
+              });
             } else {
               // No current file; delegate to Save As
               _isSaving.value = false;
@@ -638,10 +693,8 @@ Row(
         );
       },
     );
-  
-}
+  }
 
-  /// Prompts to save the current content to a new file.
   void _saveAsFile() {
     _isSaving.value = true;
     _setSaveMessage('Saving...');
@@ -651,33 +704,55 @@ Row(
           (error) {
             _isSaving.value = false;
             _setSaveMessage('Save failed');
-            _dialogService.showError(context, error);
+            _dialogService.showError(context, error, _keyboardFocusNode);
           },
           (file) {
             if (file != null) {
               _updateState(_controller.text, file, newFile: false);
               _isSaving.value = false;
               _setSaveMessage('Saved');
+              // Reset focus after save as
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (_isViewMode) {
+                  _keyboardFocusNode.requestFocus();
+                } else {
+                  _textFieldFocusNode.requestFocus();
+                }
+              });
             } else {
               // User cancelled Save As
               _isSaving.value = false;
               _setSaveMessage(null);
+              // Reset focus after cancel
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (_isViewMode) {
+                  _keyboardFocusNode.requestFocus();
+                } else {
+                  _textFieldFocusNode.requestFocus();
+                }
+              });
             }
           },
         );
       },
     );
-  
-}
+  }
 
-  /// Quits the application.
   void _quitApp() async {
     _isProgrammaticQuit = true;
     await windowManager.close(); // will route through onWindowClose()
   }
 
   void _showAboutDialog() {
-    _dialogService.showAbout(context);
+    _dialogService.showAbout(context, _keyboardFocusNode);
+    // Reset focus after about dialog
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_isViewMode) {
+        _keyboardFocusNode.requestFocus();
+      } else {
+        _textFieldFocusNode.requestFocus();
+      }
+    });
   }
 
   void _showFindDialog() {
@@ -685,39 +760,46 @@ Row(
       setState(() {
         _showFindPanel = true;
       });
+      // Reset focus after showing find panel
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _textFieldFocusNode.requestFocus();
+      });
     }
   }
 
   void _showGoToLineDialog() {
     if (!_isViewMode) {
-      _dialogService.showGoToLineDialog(context, _goToLine);
+      _dialogService.showGoToLineDialog(context, _goToLine, _textFieldFocusNode);
+      // Reset focus after showing go to line dialog
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _textFieldFocusNode.requestFocus();
+      });
     }
   }
 }
 
-/// Data class to hold cursor position (row, column).
+// Data class to hold cursor position (row, column).
 class CursorPosition {
   final int row;
   final int column;
-
   const CursorPosition(this.row, this.column);
 }
 
-/// Data class to hold document stats (word and character count).
+// Data class to hold document stats (word and character count).
 class DocumentStats {
   final int wordCount;
   final int charCount;
-
   const DocumentStats(this.wordCount, this.charCount);
 }
 
-/// Widget for displaying the status bar with Insert, Caps Lock, stats, and cursor position.
+// Widget for displaying the status bar with Insert, Caps Lock, stats, and cursor position.
 class StatusBarWidget extends StatelessWidget {
   final ValueNotifier<CursorPosition> cursorPosition;
   final ValueNotifier<bool> isInsertMode;
   final ValueNotifier<bool> isCapsLockOn;
   final ValueNotifier<DocumentStats> documentStats;
-  const StatusBarWidget({super.key,
+  const StatusBarWidget({
+    super.key,
     required this.cursorPosition,
     required this.isInsertMode,
     required this.isCapsLockOn,
@@ -762,7 +844,8 @@ class StatusBarWidget extends StatelessWidget {
               );
             },
           ),
-          const Spacer(),          ValueListenableBuilder<CursorPosition>(
+          const Spacer(),
+          ValueListenableBuilder<CursorPosition>(
             valueListenable: cursorPosition,
             builder: (context, position, child) {
               return Text(
@@ -777,7 +860,7 @@ class StatusBarWidget extends StatelessWidget {
   }
 }
 
-/// Widget for the toolbar with action buttons.
+// Widget for the toolbar with action buttons.
 class ToolbarWidget extends StatelessWidget {
   final bool isViewMode;
   final bool hasSelection;
@@ -909,7 +992,7 @@ class ToolbarWidget extends StatelessWidget {
   }
 }
 
-/// Custom widget for the find and replace panel.
+// Custom widget for the find and replace panel.
 class CodeFindPanelView extends StatefulWidget {
   final CodeLineEditingController controller;
   final CodeFindController findController;
@@ -1144,19 +1227,19 @@ class _CodeFindPanelViewState extends State<CodeFindPanelView> {
   }
 }
 
-/// Service for handling file operations.
+// Service for handling file operations.
 class FileService {
   File? _currentFile;
 
   File? get currentFile => _currentFile;
   void setCurrentFile(File? file) => _currentFile = file;
 
-  /// Open a Markdown file via native dialog
+  // Open a Markdown file via native dialog
   Future<Either<String, FileData>> openFile() async {
     try {
       const md = fs.XTypeGroup(label: 'Markdown', extensions: <String>['md']);
       final fs.XFile? picked = await fs.openFile(
-        acceptedTypeGroups: <fs.XTypeGroup>[md], // ← the one-liner you wanted
+        acceptedTypeGroups: <fs.XTypeGroup>[md],
       );
       if (picked == null) {
         return const Right(FileData('', null)); // user canceled
@@ -1170,7 +1253,7 @@ class FileService {
     }
   }
 
-  /// Save to the current file (no dialog)
+  // Save to the current file (no dialog)
   Future<Either<String, File?>> saveFile(String content) async {
     if (_currentFile == null) return const Right(null);
     try {
@@ -1181,7 +1264,7 @@ class FileService {
     }
   }
 
-  /// Save As… (native dialog)
+  // Save As… (native dialog)
   Future<Either<String, File?>> saveAsFile(String content) async {
     try {
       final fs.FileSaveLocation? loc = await fs.getSaveLocation(
@@ -1190,7 +1273,6 @@ class FileService {
             : 'document.md',
       );
       if (loc == null) return const Right(null); // user canceled
-
       final file = File(loc.path);
       await file.writeAsString(content);
       _currentFile = file;
@@ -1200,7 +1282,7 @@ class FileService {
     }
   }
 
-  /// Load file by a known path (e.g., CLI arg)
+  // Load file by a known path (e.g., CLI arg)
   Future<Either<String, FileData>> loadFileFromPath(String path) async {
     try {
       final file = File(path);
@@ -1215,29 +1297,29 @@ class FileService {
     }
   }
 }
-/// Data class for file content and associated file.
+
+// Data class for file content and associated file.
 class FileData {
   final String content;
   final File? file;
-
   const FileData(this.content, this.file);
 }
 
-/// Enum to represent the user's choice in the unsaved changes dialog.
+// Enum to represent the user's choice in the unsaved changes dialog.
 enum UnsavedChangesAction {
   save,
   discard,
   cancel,
 }
 
-/// Service for showing dialogs.
+// Service for showing dialogs.
 class DialogService {
   static final _blackButtonStyle = ButtonStyle(
     foregroundColor: WidgetStateProperty.all(Colors.black),
     side: WidgetStateProperty.all(const BorderSide(color: Colors.black)),
   );
 
-  void showError(BuildContext context, String message) {
+  void showError(BuildContext context, String message, FocusNode focusNode) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -1246,7 +1328,13 @@ class DialogService {
         actions: [
           TextButton(
             style: _blackButtonStyle,
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () {
+              Navigator.of(context).pop();
+              // Explicit focus restoration after error dialog
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                focusNode.requestFocus();
+              });
+            },
             child: const Text('OK'),
           ),
         ],
@@ -1259,6 +1347,7 @@ class DialogService {
     required String title,
     required String message,
     required VoidCallback onConfirm,
+    required FocusNode focusNode,
   }) {
     showDialog(
       context: context,
@@ -1268,12 +1357,20 @@ class DialogService {
         actions: [
           TextButton(
             style: _blackButtonStyle,
-            onPressed: onConfirm,
+            onPressed: () {
+              onConfirm();
+            },
             child: const Text('OK'),
           ),
           TextButton(
             style: _blackButtonStyle,
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () {
+              Navigator.of(context).pop();
+              // Explicit focus restoration after canceling confirmation
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                focusNode.requestFocus();
+              });
+            },
             child: const Text('Cancel'),
           ),
         ],
@@ -1281,16 +1378,16 @@ class DialogService {
     );
   }
 
-  void showAbout(BuildContext context) {
-  showDialog(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('About MarkLite'),
-      content: SizedBox(
-        width: 300,
-        height: 140,
-        child: Markdown(
-          data: '''
+  void showAbout(BuildContext context, FocusNode focusNode) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('About MarkLite'),
+        content: SizedBox(
+          width: 300,
+          height: 140,
+          child: Markdown(
+            data: '''
 **MarkLite**  
 Lightweight Markdown Viewer/Editor  
 Version: 0.1.4  
@@ -1298,25 +1395,31 @@ Author: Mike Chilson
 Email: [marklite.viewer@gmail.com](mailto:marklite.viewer@gmail.com?subject=MarkLite%20Support)  
 Web: [https://marklite.app](https://marklite.app)  
 Copyright ${DateTime.now().year}, Mike Chilson
-          ''',
-          padding: EdgeInsets.zero,
-          onTapLink: (text, href, title) async {
-            if (href == null) return;
-            final uri = Uri.parse(href);
-            await launchUrl(uri, mode: LaunchMode.externalApplication);
-          },
+            ''',
+            padding: EdgeInsets.zero,
+            onTapLink: (text, href, title) async {
+              if (href == null) return;
+              final uri = Uri.parse(href);
+              await launchUrl(uri, mode: LaunchMode.externalApplication);
+            },
+          ),
         ),
+        actions: [
+          TextButton(
+            style: _blackButtonStyle,
+            onPressed: () {
+              Navigator.of(context).pop();
+              // Explicit focus restoration after about dialog
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                focusNode.requestFocus();
+              });
+            },
+            child: const Text('OK'),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          style: _blackButtonStyle,
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('OK'),
-        ),
-      ],
-    ),
-  );
-}
+    );
+  }
 
   Future<UnsavedChangesAction> showUnsavedChangesDialog(
     BuildContext context, {
@@ -1326,6 +1429,7 @@ Copyright ${DateTime.now().year}, Mike Chilson
     required void Function(String, File?, {required bool newFile}) updateState,
     required FileService fileService,
     required String content,
+    required FocusNode focusNode,
   }) async {
     final result = await showDialog<UnsavedChangesAction>(
       context: context,
@@ -1351,6 +1455,10 @@ Copyright ${DateTime.now().year}, Mike Chilson
             style: _blackButtonStyle,
             onPressed: () {
               Navigator.of(context).pop(UnsavedChangesAction.cancel);
+              // Explicit focus restoration after canceling unsaved changes
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                focusNode.requestFocus();
+              });
             },
             child: const Text('Cancel'),
           ),
@@ -1362,7 +1470,7 @@ Copyright ${DateTime.now().year}, Mike Chilson
       await fileService.saveFile(content).then(
         (result) {
           result.fold(
-            (error) => showError(context, error),
+            (error) => showError(context, error, focusNode),
             (file) {
               if (file != null) {
                 updateState(content, file, newFile: false);
@@ -1381,25 +1489,29 @@ Copyright ${DateTime.now().year}, Mike Chilson
   void showGoToLineDialog(
     BuildContext context,
     void Function(int) onGoToLine,
+    FocusNode focusNode,
   ) {
     showDialog(
       context: context,
       builder: (context) => _GoToLineDialog(
         onGoToLine: onGoToLine,
         blackButtonStyle: _blackButtonStyle,
+        focusNode: focusNode,
       ),
     );
   }
 }
 
-/// Dialog for entering a line number to go to.
+// Dialog for entering a line number to go to.
 class _GoToLineDialog extends StatefulWidget {
   final void Function(int) onGoToLine;
   final ButtonStyle blackButtonStyle;
+  final FocusNode focusNode;
 
   const _GoToLineDialog({
     required this.onGoToLine,
     required this.blackButtonStyle,
+    required this.focusNode,
   });
 
   @override
@@ -1420,6 +1532,10 @@ class _GoToLineDialogState extends State<_GoToLineDialog> {
     if (lineNumber != null) {
       widget.onGoToLine(lineNumber);
       Navigator.of(context).pop();
+      // Explicit focus restoration after go to line
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        widget.focusNode.requestFocus();
+      });
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please enter a valid line number.')),
@@ -1464,7 +1580,13 @@ class _GoToLineDialogState extends State<_GoToLineDialog> {
         ),
         TextButton(
           style: widget.blackButtonStyle,
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: () {
+            Navigator.of(context).pop();
+            // Explicit focus restoration after canceling go to line
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              widget.focusNode.requestFocus();
+            });
+          },
           child: const Text('Cancel'),
         ),
       ],
@@ -1472,22 +1594,21 @@ class _GoToLineDialogState extends State<_GoToLineDialog> {
   }
 }
 
-/// Utility class for handling keyboard shortcuts.
+// Utility class for handling keyboard shortcuts.
 class _Shortcuts {
-  static const Map<SingleActivator, VoidCallback> _shortcutActions = {
-    SingleActivator(LogicalKeyboardKey.keyN, control: true): _newFileAction,
-    SingleActivator(LogicalKeyboardKey.keyO, control: true): _openFileAction,
-    SingleActivator(LogicalKeyboardKey.keyS, control: true): _saveFileAction,
-    SingleActivator(LogicalKeyboardKey.keyS, control: true, shift: true): _saveAsFileAction,
-    SingleActivator(LogicalKeyboardKey.keyQ, control: true): _quitAction,
-    SingleActivator(LogicalKeyboardKey.keyX, control: true): _cutAction,
-    SingleActivator(LogicalKeyboardKey.keyC, control: true): _copyAction,
-    SingleActivator(LogicalKeyboardKey.keyV, control: true): _pasteAction,
-    SingleActivator(LogicalKeyboardKey.keyF, control: true): _findAction,
-    SingleActivator(LogicalKeyboardKey.f1): _showAboutAction,
-    SingleActivator(LogicalKeyboardKey.keyG, control: true): _goToLineAction,
-    SingleActivator(LogicalKeyboardKey.f3): _findNextAction,
-    SingleActivator(LogicalKeyboardKey.f3, shift: true): _findPreviousAction,
+  // Simplified _shortcutActions to use a single callback pattern
+  // Removed Ctrl+X, Ctrl+C, Ctrl+V to avoid double-paste, let re_editor handle them
+  static final Map<SingleActivator, VoidCallback> _shortcutActions = {
+    SingleActivator(LogicalKeyboardKey.keyN, control: true): () {},
+    SingleActivator(LogicalKeyboardKey.keyO, control: true): () {},
+    SingleActivator(LogicalKeyboardKey.keyS, control: true): () {},
+    SingleActivator(LogicalKeyboardKey.keyS, control: true, shift: true): () {},
+    SingleActivator(LogicalKeyboardKey.keyQ, control: true): () {},
+    SingleActivator(LogicalKeyboardKey.keyF, control: true): () {},
+    SingleActivator(LogicalKeyboardKey.f1): () {},
+    SingleActivator(LogicalKeyboardKey.keyG, control: true): () {},
+    SingleActivator(LogicalKeyboardKey.f3): () {},
+    SingleActivator(LogicalKeyboardKey.f3, shift: true): () {},
   };
 
   static void handleShortcut(
@@ -1505,212 +1626,77 @@ class _Shortcuts {
     VoidCallback showGoToLine,
     VoidCallback findNext,
     VoidCallback findPrevious,
+    BuildContext context,
+    FocusNode focusNode,
   ) {
+    // Skip if only modifiers are pressed
+    if (eventKey == LogicalKeyboardKey.controlLeft ||
+        eventKey == LogicalKeyboardKey.controlRight ||
+        eventKey == LogicalKeyboardKey.shiftLeft ||
+        eventKey == LogicalKeyboardKey.shiftRight) {
+      return;
+    }
+
     final allKeys = {...keys, eventKey};
     final isShiftPressed =
         allKeys.contains(LogicalKeyboardKey.shiftLeft) || allKeys.contains(LogicalKeyboardKey.shiftRight);
 
     for (var entry in _shortcutActions.entries) {
       final shortcut = entry.key;
-      final action = entry.value;
-      final hasTrigger = (eventKey == shortcut.trigger);
-      //final hasTrigger = allKeys.contains(shortcut.trigger);
+      // Assign actions based on shortcut trigger
+      // Skip Ctrl+X, Ctrl+C, Ctrl+V to let re_editor handle natively
+      VoidCallback? action;
+      if (shortcut.trigger == LogicalKeyboardKey.keyN && shortcut.control && !shortcut.shift) {
+        action = newFile;
+      } else if (shortcut.trigger == LogicalKeyboardKey.keyO && shortcut.control && !shortcut.shift) {
+        action = openFile;
+      } else if (shortcut.trigger == LogicalKeyboardKey.keyS && shortcut.control && !shortcut.shift) {
+        action = saveFile;
+      } else if (shortcut.trigger == LogicalKeyboardKey.keyS && shortcut.control && shortcut.shift) {
+        action = saveAsFile;
+      } else if (shortcut.trigger == LogicalKeyboardKey.keyQ && shortcut.control && !shortcut.shift) {
+        action = quit;
+      } else if (shortcut.trigger == LogicalKeyboardKey.keyF && shortcut.control && !shortcut.shift) {
+        action = showFind;
+      } else if (shortcut.trigger == LogicalKeyboardKey.f1 && !shortcut.control && !shortcut.shift) {
+        action = showAbout;
+      } else if (shortcut.trigger == LogicalKeyboardKey.keyG && shortcut.control && !shortcut.shift) {
+        action = showGoToLine;
+      } else if (shortcut.trigger == LogicalKeyboardKey.f3 && !shortcut.shift) {
+        action = findNext;
+      } else if (shortcut.trigger == LogicalKeyboardKey.f3 && shortcut.shift) {
+        action = findPrevious;
+      } else {
+        continue;
+      }
+
+      final hasTrigger = eventKey == shortcut.trigger;
       final hasControl = !shortcut.control ||
           allKeys.contains(LogicalKeyboardKey.controlLeft) ||
           allKeys.contains(LogicalKeyboardKey.controlRight);
       final hasShift = shortcut.shift == isShiftPressed;
 
       if (hasTrigger && hasControl && hasShift) {
-        if (action == _cutAction || action == _copyAction) {
-          if (!isViewMode && !controller.selection.isCollapsed) {
-            action();
-          }
-        } else if (action == _pasteAction) {
+        // Allow non-editor shortcuts in view mode
+        if (shortcut.trigger == LogicalKeyboardKey.keyF ||
+            shortcut.trigger == LogicalKeyboardKey.keyG ||
+            shortcut.trigger == LogicalKeyboardKey.f3) {
           if (!isViewMode) {
             action();
           }
-        } else if (action == _newFileAction) {
-          newFile();
-        } else if (action == _openFileAction) {
-          openFile();
-        } else if (action == _saveFileAction) {
-          saveFile();
-        } else if (action == _saveAsFileAction) {
-          saveAsFile();
-        } else if (action == _quitAction) {
-          quit();
-        } else if (action == _showAboutAction) {
-          showAbout();
-        } else if (action == _findAction) {
-          if (!isViewMode) {
-            showFind();
-          }
-        } else if (action == _goToLineAction) {
-          if (!isViewMode) {
-            showGoToLine();
-          }
-        } else if (action == _findNextAction || action == _findPreviousAction) {
-          if (!isViewMode) {
-            action();
-          }
+        } else {
+          action();
         }
+        // Move focus reset here to apply to all shortcuts
+        FocusManager.instance.primaryFocus?.unfocus();
+        focusNode.requestFocus();
         break;
       }
-    }
-  }
-
-  static void _newFileAction() {}
-  static void _openFileAction() {}
-  static void _saveFileAction() {}
-  static void _saveAsFileAction() {}
-  static void _quitAction() {}
-  static void _cutAction() {}
-  static void _copyAction() {}
-  static void _pasteAction() {}
-  static void _findAction() {}
-  static void _showAboutAction() {}
-  static void _goToLineAction() {}
-  static void _findNextAction() {}
-  static void _findPreviousAction() {}
-
-  static void cut(CodeLineEditingController controller) {
-    if (controller.selection.isCollapsed) return;
-
-    final baseIndex = controller.selection.baseIndex;
-    final baseOffset = controller.selection.baseOffset;
-    final extentIndex = controller.selection.extentIndex;
-    final extentOffset = controller.selection.extentOffset;
-
-    int baseCharOffset = 0;
-    int extentCharOffset = 0;
-    int currentOffset = 0;
-    final lines = controller.codeLines;
-    for (int i = 0; i < lines.length; i++) {
-      final lineLength = lines[i].text.length + 1;
-      if (i == baseIndex) {
-        baseCharOffset = (currentOffset + baseOffset).toInt();
-      }
-      if (i == extentIndex) {
-        extentCharOffset = (currentOffset + extentOffset).toInt();
-        final startOffset = baseCharOffset < extentCharOffset ? baseCharOffset : extentCharOffset;
-        final endOffset = baseCharOffset < extentCharOffset ? extentCharOffset : baseCharOffset;
-        final selectedText = controller.text.substring(startOffset, endOffset);
-        Clipboard.setData(ClipboardData(text: selectedText));
-        controller.text = controller.text.replaceRange(startOffset, endOffset, '');
-        controller.selection = CodeLineSelection(
-          baseIndex: baseIndex,
-          baseOffset: baseOffset,
-          extentIndex: baseIndex,
-          extentOffset: baseOffset,
-        );
-        return;
-      }
-      currentOffset += lineLength;
-    }
-  }
-
-  static void copy(CodeLineEditingController controller) {
-    if (controller.selection.isCollapsed) return;
-
-    final baseIndex = controller.selection.baseIndex;
-    final baseOffset = controller.selection.baseOffset;
-    final extentIndex = controller.selection.extentIndex;
-    final extentOffset = controller.selection.extentOffset;
-
-    int baseCharOffset = 0;
-    int extentCharOffset = 0;
-    int currentOffset = 0;
-    final lines = controller.codeLines;
-    for (int i = 0; i < lines.length; i++) {
-      final lineLength = lines[i].text.length + 1;
-      if (i == baseIndex) {
-        baseCharOffset = (currentOffset + baseOffset).toInt();
-      }
-      if (i == extentIndex) {
-        extentCharOffset = (currentOffset + extentOffset).toInt();
-        final startOffset = baseCharOffset < extentCharOffset ? baseCharOffset : extentCharOffset;
-        final endOffset = baseCharOffset < extentCharOffset ? extentCharOffset : baseCharOffset;
-        final selectedText = controller.text.substring(startOffset, endOffset);
-        Clipboard.setData(ClipboardData(text: selectedText));
-        return;
-      }
-      currentOffset += lineLength;
-    }
-  }
-
-  static Future<void> paste(CodeLineEditingController controller) async {
-    final clipboardData = await Clipboard.getData('text/plain');
-    if (clipboardData == null || clipboardData.text == null || clipboardData.text!.isEmpty) {
-      return;
-    }
-
-    final selection = controller.selection;
-
-    int baseCharOffset = 0;
-    int extentCharOffset = 0;
-    int currentOffset = 0;
-    final lines = controller.codeLines;
-    for (int i = 0; i < lines.length; i++) {
-      final lineLength = lines[i].text.length + 1;
-      if (i == selection.baseIndex) {
-        baseCharOffset = currentOffset + selection.baseOffset;
-      }
-      if (i == selection.extentIndex) {
-        extentCharOffset = currentOffset + selection.extentOffset;
-        break;
-      }
-      currentOffset += lineLength;
-    }
-
-    final startOffset = baseCharOffset < extentCharOffset ? baseCharOffset : extentCharOffset;
-    final endOffset = baseCharOffset < extentCharOffset ? extentCharOffset : baseCharOffset;
-
-    controller.text = controller.text.replaceRange(startOffset, endOffset, clipboardData.text!);
-
-    final newOffset = startOffset + clipboardData.text!.length;
-    int newOffsetSoFar = 0;
-    int newLine = 0;
-    final updatedLines = controller.codeLines;
-    if (updatedLines.isEmpty) {
-      controller.selection = CodeLineSelection(
-        baseIndex: 0,
-        baseOffset: newOffset,
-        extentIndex: 0,
-        extentOffset: newOffset,
-      );
-      return;
-    }
-
-    for (int i = 0; i < updatedLines.length; i++) {
-      final lineLength = updatedLines[i].text.length + 1;
-      if (newOffsetSoFar + lineLength > newOffset) {
-        final newColumn = newOffset - newOffsetSoFar;
-        controller.selection = CodeLineSelection(
-          baseIndex: newLine,
-          baseOffset: newColumn,
-          extentIndex: newLine,
-          extentOffset: newColumn,
-        );
-        break;
-      }
-      newOffsetSoFar += lineLength;
-      newLine++;
-    }
-
-    if (newLine >= updatedLines.length) {
-      final lastLine = updatedLines.isNotEmpty ? updatedLines.length - 1 : 0;
-      final lastLineLength = updatedLines.isNotEmpty ? updatedLines[lastLine].text.length : 0;
-      controller.selection = CodeLineSelection(
-        baseIndex: lastLine,
-        baseOffset: lastLineLength,
-        extentIndex: lastLine,
-        extentOffset: lastLineLength,
-      );
     }
   }
 }
 
-/// Either type for handling success or failure.
+// Either type for handling success or failure.
 typedef Either<L, R> = Object;
 
 class Left<L, R> {
