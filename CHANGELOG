@@ -2,6 +2,7 @@ Version 0.1.5 - September 16, 2025
 - Changed the editor highlight color to light grey.
 - Updated several prompts.
 - Rewrote and optimized keyboard handler to accommodate Xfce on MX Linux issues.
+- optimized Find/Replace.
 - Updated several flutter dependencies. 
 
 Version 0.1.4 - August 31, 2025
