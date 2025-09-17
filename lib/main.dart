@@ -17,13 +17,14 @@ void main(List<String> args) async {
   runApp(MarkdownEditorApp(initialArgs: args));
 }
 
-/// The main application widget for MarkLite.
+// The main application widget for MarkLite.
 class MarkdownEditorApp extends StatelessWidget {
   final List<String> initialArgs;
   const MarkdownEditorApp({super.key, this.initialArgs = const []});
 
   @override
   Widget build(BuildContext context) {
+    windowManager.setSize(Size(900, 675));
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'MarkLite',
@@ -37,7 +38,7 @@ class MarkdownEditorApp extends StatelessWidget {
   }
 }
 
-/// The main screen for editing and viewing Markdown files.
+// The main screen for editing and viewing Markdown files.
 class MarkdownEditorScreen extends StatefulWidget {
   final List<String> initialArgs;
   const MarkdownEditorScreen({super.key, this.initialArgs = const []});
@@ -120,10 +121,10 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
     _updateDocumentStats();
     _controller.addListener(_onControllerChanged);
 
-    // FIX 21: Request focus on init to ensure shortcuts work without clicking
+    // Request focus on init to ensure shortcuts work without clicking
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _keyboardFocusNode.requestFocus();
-      //print('Initial focus requested for _keyboardFocusNode');
+      print('Initial focus requested for _keyboardFocusNode');
     });
   }
 
@@ -146,11 +147,10 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
     super.dispose();
   }
 
-  // FIX 22: Handle window focus changes to restore focus to _keyboardFocusNode
+  // Handle window focus changes to restore focus to _keyboardFocusNode
   @override
   void onWindowFocus() {
     _keyboardFocusNode.requestFocus();
-    //print('Window gained focus, requested focus for _keyboardFocusNode');
   }
 
   @override
@@ -294,10 +294,8 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_isViewMode) {
         _keyboardFocusNode.requestFocus();
-        //print('Toggled to view mode, focus requested for _keyboardFocusNode');
       } else {
         _textFieldFocusNode.requestFocus();
-        //print('Toggled to edit mode, focus requested for _textFieldFocusNode');
       }
     });
   }
@@ -441,9 +439,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
           }
           if (_isProcessingShortcut) return;
           _isProcessingShortcut = true;
-          // FIX 1: Added debug logging for key events
-          //print('Key: ${event.logicalKey.keyLabel}, Down: ${event is RawKeyDownEvent}, Physical: ${event.physicalKey.debugName}, Modifiers: ${HardwareKeyboard.instance.logicalKeysPressed}');
-          // FIX 2: Pass context and _keyboardFocusNode to handleShortcut
+          // Pass context and _keyboardFocusNode to handleShortcut
           _Shortcuts.handleShortcut(
             event.logicalKey,
             HardwareKeyboard.instance.logicalKeysPressed,
@@ -468,15 +464,12 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
             FocusManager.instance.primaryFocus?.unfocus();
             if (_isViewMode) {
               _keyboardFocusNode.requestFocus();
-              //print('Shortcut processed in view mode, focus restored to _keyboardFocusNode');
             } else if (_showFindPanel) {
-              // FIX 56: Restore focus to find panel if open
-              // FIX 57: Preserve current focus (find or replace) instead of forcing findFocusNode
+              // Restore focus to find panel if open
+              // Preserve current focus (find or replace) instead of forcing findFocusNode
               FocusManager.instance.primaryFocus?.requestFocus();
-              //print('Shortcut processed with find panel open, focus preserved');
             } else {
               _textFieldFocusNode.requestFocus();
-              //print('Shortcut processed in edit mode, focus restored to _textFieldFocusNode');
             }
           });
         }
@@ -495,13 +488,29 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
                 onSave: _saveFile,
                 onSaveAs: _saveAsFile,
                 onQuit: _quitApp,
-                onCut: () {}, // Disable toolbar cut, rely on re_editor
-                onCopy: () {}, // Disable toolbar copy, rely on re_editor
-                onPaste: () {}, // Disable toolbar paste, rely on re_editor
+                onCut: () {
+                  _controller.cut(); // Use controller's cut method
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    _textFieldFocusNode.requestFocus();
+                  });
+                },
+                onCopy: () {
+                  _controller.copy(); // Use controller's copy method
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    _textFieldFocusNode.requestFocus();
+                  });
+                },
+                onPaste: () {
+                  _controller.paste(); // Use controller's paste method
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    _textFieldFocusNode.requestFocus();
+                  });
+                },
                 onFind: _showFindDialog,
                 onGoToLine: _showGoToLineDialog,
                 onAbout: _showAboutDialog,
                 onToggleMode: _toggleMode,
+                editorFocusNode: _textFieldFocusNode, // FIX 58: Pass editor focus node
               ),
             ),
             Expanded(
@@ -514,15 +523,14 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
                 readOnly: false,
                 onClose: () {
                   setState(() => _showFindPanel = false);
-                  // FIX 56: Restore focus to editor when closing find panel
+                  // Restore focus to editor when closing find panel
                   WidgetsBinding.instance.addPostFrameCallback((_) {
                     _textFieldFocusNode.requestFocus();
-                    //print('Find panel closed, focus restored to _textFieldFocusNode');
                   });
                 },
-                findFocusNode: _findFocusNode, // FIX 56: Pass find focus node
-                replaceFocusNode: FocusNode(), // FIX 57: Pass replace focus node
-                editorFocusNode: _textFieldFocusNode, // FIX 56: Pass editor focus node
+                findFocusNode: _findFocusNode, // Pass find focus node
+                replaceFocusNode: FocusNode(), // Pass replace focus node
+                editorFocusNode: _textFieldFocusNode, // Pass editor focus node
                 scrollController: _scrollController,
               ),
             if (!_isViewMode)
@@ -590,7 +598,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
               fontSize: 16,
               textColor: Colors.black,
               cursorColor: Colors.black,
-              selectionColor: Colors.yellow.withOpacity(0.5),
+              selectionColor: const Color.fromARGB(255, 145, 145, 144).withOpacity(0.5),
               codeTheme: CodeHighlightTheme(
                 languages: {
                   'markdown': CodeHighlightThemeMode(mode: langMarkdown),
@@ -621,7 +629,7 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
         ),
       );
 
-  /// Builds the Markdown preview widget.
+  // Builds the Markdown preview widget.
   Widget _buildPreview() => Padding(
         padding: const EdgeInsets.all(8.0),
         child: Markdown(
@@ -649,10 +657,10 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
           // FIX 36: Explicit focus restoration after dialog
           WidgetsBinding.instance.addPostFrameCallback((_) {
             _textFieldFocusNode.requestFocus();
-            //print('New file confirmed, focus restored to _textFieldFocusNode');
+            print('New file confirmed, focus restored to _textFieldFocusNode');
           });
         },
-        focusNode: _keyboardFocusNode, // FIX 54: Use _keyboardFocusNode for dialog
+        focusNode: _keyboardFocusNode, // Use _keyboardFocusNode for dialog
       );
     }
   }
@@ -670,14 +678,12 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
               } else {
                 //print('File open cancelled, no state update');
               }
-              // FIX 5: Reset focus after file picker
+              // Reset focus after file picker
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (_isViewMode) {
                   _keyboardFocusNode.requestFocus();
-                  //print('File open cancelled or opened in view mode, focus restored to _keyboardFocusNode');
                 } else {
                   _textFieldFocusNode.requestFocus();
-                  //print('File opened in edit mode, focus restored to _textFieldFocusNode');
                 }
               });
             },
@@ -703,14 +709,12 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
               _updateState(_controller.text, file, newFile: false);
               _isSaving.value = false;
               _setSaveMessage('Saved');
-              // FIX 6: Reset focus after save
+              // Reset focus after save
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (_isViewMode) {
                   _keyboardFocusNode.requestFocus();
-                  //print('File saved in view mode, focus restored to _keyboardFocusNode');
                 } else {
                   _textFieldFocusNode.requestFocus();
-                  //print('File saved in edit mode, focus restored to _textFieldFocusNode');
                 }
               });
             } else {
@@ -740,28 +744,24 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
               _updateState(_controller.text, file, newFile: false);
               _isSaving.value = false;
               _setSaveMessage('Saved');
-              // FIX 7: Reset focus after save as
+              // Reset focus after save as
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (_isViewMode) {
                   _keyboardFocusNode.requestFocus();
-                  //print('File saved as in view mode, focus restored to _keyboardFocusNode');
                 } else {
                   _textFieldFocusNode.requestFocus();
-                  //print('File saved as in edit mode, focus restored to _textFieldFocusNode');
                 }
               });
             } else {
               // User cancelled Save As
               _isSaving.value = false;
               _setSaveMessage(null);
-              // FIX 8: Reset focus after cancel
+              // Reset focus after cancel
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (_isViewMode) {
                   _keyboardFocusNode.requestFocus();
-                  //print('Save As cancelled in view mode, focus restored to _keyboardFocusNode');
                 } else {
                   _textFieldFocusNode.requestFocus();
-                  //print('Save As cancelled in edit mode, focus restored to _textFieldFocusNode');
                 }
               });
             }
@@ -778,14 +778,12 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
 
   void _showAboutDialog() {
     _dialogService.showAbout(context, _keyboardFocusNode);
-    // FIX 9: Reset focus after about dialog
+    // Reset focus after about dialog
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_isViewMode) {
         _keyboardFocusNode.requestFocus();
-        //print('About dialog opened in view mode, focus will be restored to _keyboardFocusNode');
       } else {
         _textFieldFocusNode.requestFocus();
-        //print('About dialog opened in edit mode, focus will be restored to _textFieldFocusNode');
       }
     });
   }
@@ -795,10 +793,9 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
       setState(() {
         _showFindPanel = true;
       });
-      // FIX 56: Set focus to find panel's search field
+      // Set focus to find panel's search field
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _findFocusNode.requestFocus();
-        //print('Find panel opened, focus set to _findFocusNode');
       });
     }
   }
@@ -806,32 +803,29 @@ class _MarkdownEditorScreenState extends State<MarkdownEditorScreen> with Window
   void _showGoToLineDialog() {
     if (!_isViewMode) {
       _dialogService.showGoToLineDialog(context, _goToLine, _textFieldFocusNode);
-      // FIX 11: Reset focus after showing go to line dialog
+      // Reset focus after showing go to line dialog
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _textFieldFocusNode.requestFocus();
-        //print('Go to line dialog opened, focus will be restored to _textFieldFocusNode');
       });
     }
   }
 }
 
-/// Data class to hold cursor position (row, column).
+// Data class to hold cursor position (row, column).
 class CursorPosition {
   final int row;
   final int column;
-
   const CursorPosition(this.row, this.column);
 }
 
-/// Data class to hold document stats (word and character count).
+// Data class to hold document stats (word and character count).
 class DocumentStats {
   final int wordCount;
   final int charCount;
-
   const DocumentStats(this.wordCount, this.charCount);
 }
 
-/// Widget for displaying the status bar with Insert, Caps Lock, stats, and cursor position.
+// Widget for displaying the status bar with Insert, Caps Lock, stats, and cursor position.
 class StatusBarWidget extends StatelessWidget {
   final ValueNotifier<CursorPosition> cursorPosition;
   final ValueNotifier<bool> isInsertMode;
@@ -888,7 +882,7 @@ class StatusBarWidget extends StatelessWidget {
             valueListenable: cursorPosition,
             builder: (context, position, child) {
               return Text(
-                'Row: ${position.row}, Col: ${position.column}',
+                'Line: ${position.row}, Col: ${position.column}',
                 style: const TextStyle(fontSize: 12, color: Colors.black),
               );
             },
@@ -915,6 +909,7 @@ class ToolbarWidget extends StatelessWidget {
   final VoidCallback onGoToLine;
   final VoidCallback onAbout;
   final VoidCallback onToggleMode;
+  final FocusNode editorFocusNode; // Focus node for editor to restore focus after clipboard actions
 
   const ToolbarWidget({
     super.key,
@@ -932,6 +927,7 @@ class ToolbarWidget extends StatelessWidget {
     required this.onGoToLine,
     required this.onAbout,
     required this.onToggleMode,
+    required this.editorFocusNode,
   });
 
   @override
@@ -1031,15 +1027,15 @@ class ToolbarWidget extends StatelessWidget {
   }
 }
 
-/// Custom widget for the find and replace panel.
+// Custom widget for the find and replace panel.
 class CodeFindPanelView extends StatefulWidget {
   final CodeLineEditingController controller;
   final CodeFindController findController;
   final bool readOnly;
   final VoidCallback onClose;
-  final FocusNode findFocusNode; // FIX 56: Focus node for find panel
-  final FocusNode replaceFocusNode; // FIX 57: Focus node for replace panel
-  final FocusNode editorFocusNode; // FIX 56: Focus node for editor
+  final FocusNode findFocusNode; // Focus node for find panel
+  final FocusNode replaceFocusNode; // Focus node for replace panel
+  final FocusNode editorFocusNode; // Focus node for editor
   final CodeScrollController scrollController;
 
   const CodeFindPanelView({
@@ -1069,10 +1065,9 @@ class _CodeFindPanelViewState extends State<CodeFindPanelView> {
   void initState() {
     super.initState();
     // Trigger search on button, not on change
-    // FIX 56: Request focus for find panel's search field
+    // Request focus for find panel's search field
     WidgetsBinding.instance.addPostFrameCallback((_) {
       widget.findFocusNode.requestFocus();
-      //print('CodeFindPanelView initialized, focus set to findFocusNode');
     });
   }
 
@@ -1080,7 +1075,7 @@ class _CodeFindPanelViewState extends State<CodeFindPanelView> {
   void dispose() {
     _findController.dispose();
     _replaceController.dispose();
-    widget.replaceFocusNode.dispose(); // FIX 57: Dispose replace focus node
+    widget.replaceFocusNode.dispose(); // Dispose replace focus node
     super.dispose();
   }
 
@@ -1134,7 +1129,7 @@ class _CodeFindPanelViewState extends State<CodeFindPanelView> {
         _scrollToSelection();
       }
     });
-    // FIX 57: Preserve current focus (find or replace) after search
+    // Preserve current focus (find or replace) after search
     FocusManager.instance.primaryFocus?.requestFocus();
   }
 
@@ -1145,7 +1140,7 @@ class _CodeFindPanelViewState extends State<CodeFindPanelView> {
       widget.controller.selection = _matches[_currentMatchIndex];
       _scrollToSelection();
     });
-    // FIX 57: Preserve current focus (find or replace)
+    // Preserve current focus (find or replace)
     FocusManager.instance.primaryFocus?.requestFocus();
   }
 
@@ -1156,7 +1151,7 @@ class _CodeFindPanelViewState extends State<CodeFindPanelView> {
       widget.controller.selection = _matches[_currentMatchIndex];
       _scrollToSelection();
     });
-    // FIX 57: Preserve current focus (find or replace)
+    // Preserve current focus (find or replace)
     FocusManager.instance.primaryFocus?.requestFocus();
   }
 
@@ -1168,7 +1163,7 @@ class _CodeFindPanelViewState extends State<CodeFindPanelView> {
     final newText = widget.controller.text.replaceRange(startOffset, endOffset, _replaceController.text);
     widget.controller.text = newText;
     _search(); // Recompute matches after replacement
-    // FIX 57: Preserve current focus (find or replace)
+    // Preserve current focus (find or replace)
     FocusManager.instance.primaryFocus?.requestFocus();
   }
 
@@ -1182,7 +1177,7 @@ class _CodeFindPanelViewState extends State<CodeFindPanelView> {
     }
     widget.controller.text = newText;
     _search(); // Recompute matches after replacement
-    // FIX 57: Preserve current focus (find or replace)
+    // Preserve current focus (find or replace)
     FocusManager.instance.primaryFocus?.requestFocus();
   }
 
@@ -1287,14 +1282,14 @@ class _CodeFindPanelViewState extends State<CodeFindPanelView> {
   }
 }
 
-/// Service for handling file operations.
+// Service for handling file operations.
 class FileService {
   File? _currentFile;
 
   File? get currentFile => _currentFile;
   void setCurrentFile(File? file) => _currentFile = file;
 
-  /// Open a Markdown file via native dialog
+  // Open a Markdown file via native dialog
   Future<Either<String, FileData>> openFile() async {
     try {
       const md = fs.XTypeGroup(label: 'Markdown', extensions: <String>['md']);
@@ -1313,7 +1308,7 @@ class FileService {
     }
   }
 
-  /// Save to the current file (no dialog)
+  // Save to the current file (no dialog)
   Future<Either<String, File?>> saveFile(String content) async {
     if (_currentFile == null) return const Right(null);
     try {
@@ -1324,7 +1319,7 @@ class FileService {
     }
   }
 
-  /// Save As… (native dialog)
+  // Save As… (native dialog)
   Future<Either<String, File?>> saveAsFile(String content) async {
     try {
       final fs.FileSaveLocation? loc = await fs.getSaveLocation(
@@ -1342,7 +1337,7 @@ class FileService {
     }
   }
 
-  /// Load file by a known path (e.g., CLI arg)
+  // Load file by a known path (e.g., CLI arg)
   Future<Either<String, FileData>> loadFileFromPath(String path) async {
     try {
       final file = File(path);
@@ -1358,7 +1353,7 @@ class FileService {
   }
 }
 
-/// Data class for file content and associated file.
+// Data class for file content and associated file.
 class FileData {
   final String content;
   final File? file;
@@ -1366,14 +1361,14 @@ class FileData {
   const FileData(this.content, this.file);
 }
 
-/// Enum to represent the user's choice in the unsaved changes dialog.
+// Enum to represent the user's choice in the unsaved changes dialog.
 enum UnsavedChangesAction {
   save,
   discard,
   cancel,
 }
 
-/// Service for showing dialogs.
+// Service for showing dialogs.
 class DialogService {
   static final _blackButtonStyle = ButtonStyle(
     foregroundColor: WidgetStateProperty.all(Colors.black),
@@ -1394,7 +1389,7 @@ class DialogService {
               // FIX 38: Explicit focus restoration after error dialog
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 focusNode.requestFocus();
-                //print('Error dialog closed, focus restored to focusNode');
+                print('Error dialog closed, focus restored to focusNode');
               });
             },
             child: const Text('OK'),
@@ -1428,10 +1423,9 @@ class DialogService {
             style: _blackButtonStyle,
             onPressed: () {
               Navigator.of(context).pop();
-              // FIX 40: Explicit focus restoration after canceling confirmation
+              // Explicit focus restoration after canceling confirmation
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 focusNode.requestFocus();
-                //print('Confirmation dialog cancelled, focus restored to focusNode');
               });
             },
             child: const Text('Cancel'),
@@ -1453,7 +1447,7 @@ class DialogService {
             data: '''
 **MarkLite**  
 Lightweight Markdown Viewer/Editor  
-Version: 0.1.4  
+Version: 0.1.6  
 Author: Mike Chilson  
 Email: [marklite.viewer@gmail.com](mailto:marklite.viewer@gmail.com?subject=MarkLite%20Support)  
 Web: [https://marklite.app](https://marklite.app)  
@@ -1472,10 +1466,9 @@ Copyright ${DateTime.now().year}, Mike Chilson
             style: _blackButtonStyle,
             onPressed: () {
               Navigator.of(context).pop();
-              // FIX 41: Explicit focus restoration after about dialog
+              // Explicit focus restoration after about dialog
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 focusNode.requestFocus();
-                //print('About dialog closed, focus restored to focusNode');
               });
             },
             child: const Text('OK'),
@@ -1519,10 +1512,9 @@ Copyright ${DateTime.now().year}, Mike Chilson
             style: _blackButtonStyle,
             onPressed: () {
               Navigator.of(context).pop(UnsavedChangesAction.cancel);
-              // FIX 43: Explicit focus restoration after canceling unsaved changes
+              // Explicit focus restoration after canceling unsaved changes
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 focusNode.requestFocus();
-                //print('Unsaved changes dialog cancelled, focus restored to focusNode');
               });
             },
             child: const Text('Cancel'),
@@ -1567,7 +1559,7 @@ Copyright ${DateTime.now().year}, Mike Chilson
   }
 }
 
-/// Dialog for entering a line number to go to.
+// Dialog for entering a line number to go to.
 class _GoToLineDialog extends StatefulWidget {
   final void Function(int) onGoToLine;
   final ButtonStyle blackButtonStyle;
@@ -1597,10 +1589,9 @@ class _GoToLineDialogState extends State<_GoToLineDialog> {
     if (lineNumber != null) {
       widget.onGoToLine(lineNumber);
       Navigator.of(context).pop();
-      // FIX 46: Explicit focus restoration after go to line
+      // Explicit focus restoration after go to line
       WidgetsBinding.instance.addPostFrameCallback((_) {
         widget.focusNode.requestFocus();
-        //print('Go to line dialog confirmed, focus restored to focusNode');
       });
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1648,10 +1639,9 @@ class _GoToLineDialogState extends State<_GoToLineDialog> {
           style: widget.blackButtonStyle,
           onPressed: () {
             Navigator.of(context).pop();
-            // FIX 47: Explicit focus restoration after canceling go to line
+            // Explicit focus restoration after canceling go to line
             WidgetsBinding.instance.addPostFrameCallback((_) {
               widget.focusNode.requestFocus();
-              //print('Go to line dialog cancelled, focus restored to focusNode');
             });
           },
           child: const Text('Cancel'),
@@ -1663,8 +1653,8 @@ class _GoToLineDialogState extends State<_GoToLineDialog> {
 
 /// Utility class for handling keyboard shortcuts.
 class _Shortcuts {
-  // FIX 31: Simplified _shortcutActions to use a single callback pattern
-  // FIX 55: Removed Ctrl+X, Ctrl+C, Ctrl+V to avoid double-paste, let re_editor handle them
+  // Simplified _shortcutActions to use a single callback pattern
+  // Removed Ctrl+X, Ctrl+C, Ctrl+V to avoid double-paste, let re_editor handle them in edit mode
   static final Map<SingleActivator, VoidCallback> _shortcutActions = {
     SingleActivator(LogicalKeyboardKey.keyN, control: true): () {},
     SingleActivator(LogicalKeyboardKey.keyO, control: true): () {},
@@ -1696,7 +1686,7 @@ class _Shortcuts {
     BuildContext context,
     FocusNode focusNode,
   ) {
-    // FIX 19: Skip if only modifiers are pressed
+    // Skip if only modifiers are pressed
     if (eventKey == LogicalKeyboardKey.controlLeft ||
         eventKey == LogicalKeyboardKey.controlRight ||
         eventKey == LogicalKeyboardKey.shiftLeft ||
@@ -1710,8 +1700,8 @@ class _Shortcuts {
 
     for (var entry in _shortcutActions.entries) {
       final shortcut = entry.key;
-      // FIX 32: Assign actions based on shortcut trigger
-      // FIX 55: Skip Ctrl+X, Ctrl+C, Ctrl+V to let re_editor handle natively
+      // Assign actions based on shortcut trigger
+      // Skip Ctrl+X, Ctrl+C, Ctrl+V to let re_editor handle natively
       VoidCallback? action;
       if (shortcut.trigger == LogicalKeyboardKey.keyN && shortcut.control && !shortcut.shift) {
         action = newFile;
@@ -1744,7 +1734,7 @@ class _Shortcuts {
       final hasShift = shortcut.shift == isShiftPressed;
 
       if (hasTrigger && hasControl && hasShift) {
-        // FIX 33: Allow non-editor shortcuts in view mode
+        // Allow non-editor shortcuts in view mode
         if (shortcut.trigger == LogicalKeyboardKey.keyF ||
             shortcut.trigger == LogicalKeyboardKey.keyG ||
             shortcut.trigger == LogicalKeyboardKey.f3) {
@@ -1754,17 +1744,16 @@ class _Shortcuts {
         } else {
           action();
         }
-        // FIX 34: Move focus reset here to apply to all shortcuts
+        // Move focus reset here to apply to all shortcuts
         FocusManager.instance.primaryFocus?.unfocus();
         focusNode.requestFocus();
-        //print('Shortcut executed, focus restored to focusNode');
         break;
       }
     }
   }
 }
 
-/// Either type for handling success or failure.
+// Either type for handling success or failure.
 typedef Either<L, R> = Object;
 
 class Left<L, R> {
