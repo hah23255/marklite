@@ -58,5 +58,5 @@ The shortcut keys supported by the MarkLite editor are as follows:
 - Markdown help 
 
 ### Final Thoughts
-Remember that MarkLate is only a lightweight viewer/editor and does not have the full editor/IDE dynamic syntax analysis and other features. 
-This application is focused on being a fast viewer with light editing, not feature rich.
+Remember that MarkLite is only a lightweight viewer/editor and does not have the full editor/IDE dynamic syntax analysis and other features. 
+This application is focused on being a fast viewer with light editing, not a feature rich editor.
