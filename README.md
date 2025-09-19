@@ -53,10 +53,10 @@ The shortcut keys supported by the MarkLite editor are as follows:
 - Save (Control + S) 
 
 ### Upcoming Features In Next Major Release
-- Drag and Drop files to viewer
 - Light / dark mode for application
-- Markdown help 
+- Set Indent length
+- MarkLite help 
 
 ### Final Thoughts
-Remember that MarkLite is only a lightweight viewer/editor and does not have the full editor/IDE dynamic syntax analysis and other features. 
+Remember that MarkLite is a lightweight viewer/editor and does not have the full editor/IDE dynamic syntax analysis and other features. 
 This application is focused on being a fast viewer with light editing, not a feature rich editor.
