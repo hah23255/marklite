@@ -1,0 +1,24 @@
+display_name: MarkLite
+icon: linux/icons/marklite-logo-128x128.png
+summary: Lightweight Markdown Viewer/Editor For Linux
+group: Applications/Development Tools
+vendor: Mike Chilson
+packager: Mike Chilson
+packagerEmail: marklite.viewer@gmail.com
+license: MIT
+url: https://marklite.app/
+
+requires:
+  - gtk3
+
+keywords:
+  - Markdown
+  - MarkLite
+
+generic_name: MarkLite
+
+categories:
+  - Development
+  - Utility
+
+startup_notify: true
