@@ -1,3 +1,8 @@
+Version 0.1.7 - October 13, 2025
+- updated flutter and dart versions
+- updated flutter dependencies
+- refactored file open/save/save code to be more efficient.
+ 
 Version 0.1.6 - September 17, 2025
 - Fixed clipboard bug introduced by keyboard handler in previous version.
 - Made default window size slightly smaller to allow for lower resolutions
