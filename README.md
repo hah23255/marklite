@@ -1,7 +1,7 @@
 # MarkLite 
 https://MarkLite.app
 
-Version: 0.1.7
+Version: 0.2.0
 
 MarkLite is a lightweight Mark-Down Viewer and Editor I wrote in frustration for having to load a feature heavy Mark-Down editor to just view or make a quick change. 
 
@@ -51,11 +51,6 @@ The shortcut keys supported by the MarkLite editor are as follows:
 - Character transpose (Control + T) 
 - Fine/Replace (Control + F) 
 - Save (Control + S) 
-
-### Upcoming Features In Next Major Release
-- Light / dark mode for application
-- Set Indent length
-
 
 ### Final Thoughts
 Remember that MarkLite is a lightweight viewer/editor and does not have the full editor/IDE dynamic syntax analysis and other features. 

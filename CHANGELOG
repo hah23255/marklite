@@ -1,18 +1,24 @@
+Version 0.2.0 - October 15, 2025
+- Minor restyle of toolbar to accommodate light/dark modes.
+- Added light/dark modes state saved to .marklite.json in home directory.
+- Changed initial startup size ratio to 16:9.
+- Refactored toolbar code to be more efficient.
+
 Version 0.1.7 - October 13, 2025
-- updated flutter and dart versions
-- updated flutter dependencies
-- refactored file open/save/save code to be more efficient.
+- Updated flutter and dart versions.
+- Updated flutter dependencies.
+- Refactored file open/save/save code to be more efficient.
  
 Version 0.1.6 - September 17, 2025
 - Fixed clipboard bug introduced by keyboard handler in previous version.
-- Made default window size slightly smaller to allow for lower resolutions
+- Made default window size slightly smaller to allow for lower resolutions.
 - Renamed Row to Line in status bar to align with syntax of "Goto Like" feature.
 
 Version 0.1.5 - September 16, 2025
 - Changed the editor highlight color to light grey.
 - Updated several prompts.
 - Rewrote and optimized keyboard handler to accommodate Xfce on MX Linux issues.
-- optimized Find/Replace.
+- Optimized Find/Replace.
 - Updated several flutter dependencies. 
 
 Version 0.1.4 - August 31, 2025
